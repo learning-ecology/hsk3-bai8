@@ -1,0 +1,2271 @@
+<!DOCTYPE html>
+<html lang="vi" data-lms-require="enrolled">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HSK 3 (3.0) · Bài 8 — 今天我出院了</title>
+<!--
+  ============================================================================
+  HSK 3 (3.0) · BÀI 1: 我们去机场接你们 (We will pick you up at the airport)
+  Ứng dụng học tiếng Trung tương tác — MỘT FILE HTML DUY NHẤT, chạy offline.
+  Không thư viện ngoài · Không API mạng · Phát âm bằng Speech Synthesis API.
+  ----------------------------------------------------------------------------
+  CẤU TRÚC MÃ NGUỒN:
+    1. CSS  — Hệ thống thiết kế màu TÍM (Purple Theme)
+    2. DATA — Toàn bộ dữ liệu bài học HSK 3 Unit 1 trong đối tượng LESSON
+    3. CORE — State/localStorage, TTS, điều hướng, tiến trình, cỡ chữ, điểm số
+    4. SECTIONS — Hàm render cho 13 phần học tương tác
+    5. INIT  — Khởi tạo ứng dụng
+  ============================================================================
+-->
+<style>
+/* ========================= 1. HỆ THỐNG THIẾT KẾ (PURPLE THEME) ========================= */
+:root{
+  --bg:#5b21b6; --bg2:#7e22ce; --card:#ffffff; --card2:#faf5ff;
+  --ink:#2e1065; --ink-soft:#581c87; --muted:#a855f7;
+  --brand:#7e22ce; --brand2:#9333ea; --brand-soft:#f3e8ff;
+  --accent:#0284c7; --accent-soft:#f0f9ff;
+  --gold:#d97706; --gold-soft:#fffbeb;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --bad:#dc2626; --bad-soft:#fef2f2;
+  --line:#e9d5ff; --shadow:0 10px 30px rgba(126,34,206,.12);
+  --radius:18px; --fs:1; /* Hệ số cỡ chữ, điều chỉnh bằng A-/A+ */
+  --hz:'Noto Sans SC', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Heiti SC', sans-serif;
+  --ui-font:'Times New Roman', Times, 'Liberation Serif', 'Tinos', serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--ui-font);
+  font-size:calc(17px * var(--fs)); line-height:1.6; color:var(--ink);
+  background:linear-gradient(160deg,#ffffff,#faf5ff); min-height:100vh;
+}
+.zh{font-family:var(--hz);}
+
+/* --- Ẩn pinyin / nghĩa tiếng Việt để luyện nhớ Hán tự --- */
+body.hide-py .pinyin, body.hide-py .py{filter:blur(6px);cursor:pointer;transition:filter .15s}
+body.hide-py .pinyin.reveal, body.hide-py .py.reveal{filter:none}
+body.hide-vi .gloss-vi, body.hide-vi .reading .vi{filter:blur(6px);cursor:pointer;transition:filter .15s}
+body.hide-vi .gloss-vi.reveal, body.hide-vi .reading .vi.reveal{filter:none}
+
+/* --------- Thanh trên cùng (Header cố định) --------- */
+header{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(120deg,var(--bg),var(--bg2));
+  color:#fff; box-shadow:0 4px 18px rgba(91,33,182,.32);
+}
+.top{max-width:1200px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.05em;white-space:nowrap}
+.brand .logo{width:38px;height:38px;border-radius:12px;background:#fff;color:var(--brand);display:grid;place-items:center;font-family:var(--hz);font-size:1.3em;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.top .spacer{flex:1}
+.tool{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tool button,.pill{
+  background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.22);
+  border-radius:12px;padding:7px 11px;font-size:.9em;cursor:pointer;font-weight:600;transition:.15s;
+}
+.tool button:hover{background:rgba(255,255,255,.28)}
+.tool select{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:6px 8px;font-size:.85em;max-width:190px}
+.tool select option{color:#111}
+.scorechip{background:var(--gold);border-color:transparent;font-weight:800}
+
+/* --------- Thanh tiến trình --------- */
+.progwrap{max-width:1200px;margin:0 auto;padding:0 16px 10px}
+.progbar{height:9px;background:rgba(255,255,255,.2);border-radius:99px;overflow:hidden}
+.progfill{height:100%;width:0;background:linear-gradient(90deg,#ffffff,#e9d5ff);transition:width .5s}
+.progtxt{font-size:.78em;color:#e9d5ff;margin-top:4px}
+
+/* --------- Điều hướng --------- */
+nav{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.navscroll{max-width:1200px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:8px 12px;scrollbar-width:thin}
+.navscroll button{
+  white-space:nowrap;border:none;background:transparent;color:var(--ink-soft);
+  padding:8px 12px;border-radius:11px;font-size:.9em;font-weight:600;cursor:pointer;transition:.15s;display:flex;gap:6px;align-items:center;
+}
+.navscroll button .n{background:var(--line);color:var(--ink-soft);border-radius:8px;width:22px;height:22px;display:grid;place-items:center;font-size:.8em;font-weight:800}
+.navscroll button:hover{background:var(--card2)}
+.navscroll button.active{background:var(--brand-soft);color:var(--brand)}
+.navscroll button.active .n{background:var(--brand);color:#fff}
+.navscroll button.done .n{background:var(--ok);color:#fff}
+
+/* --------- Bố cục chính --------- */
+main{max-width:1080px;margin:0 auto;padding:22px 16px 90px}
+.section{display:none;animation:fade .4s ease}
+.section.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sec-head{margin-bottom:18px}
+.sec-head .kicker{color:var(--brand);font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.8em}
+.sec-head h2{font-size:1.7em;margin:2px 0 4px;line-height:1.2}
+.sec-head p{color:var(--ink-soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.g3{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.btn{border:none;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;font-size:.95em;transition:.15s;font-family:inherit}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-primary:hover{background:var(--brand2)}
+.btn-ghost{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.btn-ghost:hover{background:#f3e8ff}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-sm{padding:6px 11px;font-size:.85em;border-radius:10px}
+.spk{background:var(--brand-soft);color:var(--brand);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-weight:700;cursor:pointer;font-size:.85em;display:inline-flex;gap:5px;align-items:center}
+.spk:hover{background:#e9d5ff}
+.tag{display:inline-block;background:var(--card2);border:1px solid var(--line);color:var(--ink-soft);border-radius:99px;padding:2px 10px;font-size:.72em;font-weight:700}
+.hz-big{font-family:var(--hz);font-size:3em;font-weight:700;line-height:1}
+.pinyin{color:var(--brand);font-weight:700}
+.divider{height:1px;background:var(--line);margin:12px 0}
+
+/* --------- Từ vựng card --------- */
+.vcard{position:relative;display:flex;flex-direction:column;gap:6px}
+.vcard .top-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.vcard .han{font-family:var(--hz);font-size:2.3em;font-weight:700;line-height:1;color:var(--ink)}
+.vcard .py{color:var(--brand);font-weight:700;font-size:1.1em}
+.vcard .mean{font-weight:600}
+.vcard .mean small{color:var(--muted);font-weight:500}
+.vcard .ex{background:var(--card2);border-radius:12px;padding:10px;font-size:.92em;border:1px solid var(--line)}
+.vcard .ex .exh{font-family:var(--hz);font-size:1.15em;font-weight:600}
+.vcard .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+
+/* --------- Hán tự --------- */
+.hz-layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.hz-layout{grid-template-columns:1fr}}
+.hz-list{max-height:640px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.hz-item{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;background:#fff;transition:.15s}
+.hz-item:hover{background:var(--card2)}
+.hz-item.sel{border-color:var(--brand);background:var(--brand-soft)}
+.hz-item .c{font-family:var(--hz);font-size:1.8em;font-weight:700;width:44px;text-align:center}
+.hz-item .meta{flex:1;min-width:0}
+.hz-item .st{font-size:.75em;color:var(--muted)}
+.hz-item .mark{font-size:1.2em}
+.hz-detail .grid-frame{position:relative;width:220px;height:220px;margin:auto;background:#fff;border:2px solid var(--brand);border-radius:8px}
+.mizige{position:absolute;inset:0;pointer-events:none}
+.gifbox{width:220px;height:220px;margin:auto;border:2px dashed var(--muted);border-radius:8px;display:grid;place-items:center;text-align:center;color:var(--muted);padding:12px;background:var(--card2);font-size:.85em}
+.canvas-wrap{position:relative;width:220px;height:220px;margin:auto;touch-action:none}
+#writeCanvas{position:absolute;inset:0;background:transparent;border-radius:8px;cursor:crosshair}
+.hint-char{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--hz);font-size:150px;line-height:1;color:rgba(126,34,206,.22);pointer-events:none;user-select:none;overflow:hidden}
+.hw-guide{position:absolute;inset:0;display:none;pointer-events:none;z-index:1}
+.hw-guide svg{display:block;margin:auto}
+#gifHost .hw-anim{width:220px;height:220px;margin:auto;position:relative;background:#fff;border:2px solid var(--brand);border-radius:8px}
+.hw-anim svg{display:block}
+.hw-status{text-align:center;color:var(--ink-soft);font-size:.85em;margin-top:6px}
+.assess{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.assess .a{flex:1;min-width:90px}
+
+/* --------- Flashcard --------- */
+.flash-stage{perspective:1400px;max-width:420px;margin:0 auto}
+.flash{position:relative;width:100%;height:290px;transform-style:preserve-3d;transition:transform .5s;cursor:pointer}
+.flash.flip{transform:rotateY(180deg)}
+.flash .face{position:absolute;inset:0;backface-visibility:hidden;border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;background:#fff}
+.flash .back{transform:rotateY(180deg);background:var(--brand-soft)}
+.flash .face .big{font-family:var(--hz);font-size:3.8em;font-weight:700;color:var(--ink)}
+
+/* --------- Bài tập chung --------- */
+.ex-block{margin-bottom:14px}
+.q{font-weight:600;margin-bottom:10px}
+.q .zh{font-size:1.15em}
+.opts{display:grid;gap:8px}
+.opt{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;text-align:left;cursor:pointer;font-size:.98em;transition:.12s;font-family:inherit;display:flex;gap:8px;align-items:center}
+.opt:hover{border-color:var(--brand);background:var(--brand-soft)}
+.opt.correct{border-color:var(--ok);background:var(--ok-soft);color:#166534;font-weight:700}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft);color:#991b1b}
+.opt.disabled{pointer-events:none;opacity:.85}
+.feedback{margin-top:10px;padding:10px 12px;border-radius:12px;font-size:.9em;display:none}
+.feedback.show{display:block}
+.feedback.ok{background:var(--ok-soft);color:#166534;border:1px solid #bbf7d0}
+.feedback.bad{background:var(--bad-soft);color:#991b1b;border:1px solid #fecaca}
+.input{border:2px solid var(--line);border-radius:10px;padding:8px 12px;font-size:1em;font-family:var(--hz);width:100%;max-width:280px}
+.input:focus{outline:none;border-color:var(--brand)}
+.score-line{display:flex;align-items:center;gap:10px;background:var(--gold-soft);border:1px solid #fde68a;border-radius:12px;padding:8px 14px;font-weight:700;color:var(--gold);margin-bottom:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip-word{font-family:var(--hz);border:2px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font-size:1.05em;cursor:pointer;user-select:none;transition:.12s}
+.chip-word:hover{border-color:var(--brand);background:var(--brand-soft)}
+.chip-word.used{opacity:.35;pointer-events:none}
+.drop-zone{min-height:52px;border:2px dashed var(--line);border-radius:12px;padding:8px;display:flex;gap:8px;flex-wrap:wrap;background:var(--card2);margin-bottom:8px}
+.drop-zone .chip-word{background:var(--brand-soft);border-color:var(--brand2)}
+
+/* --------- Memory game --------- */
+.mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:540px}
+@media(max-width:520px){.mem-grid{grid-template-columns:repeat(3,1fr)}}
+.mem-cell{aspect-ratio:1;border-radius:12px;background:var(--bg2);color:transparent;display:grid;place-items:center;font-family:var(--hz);font-size:1.05em;font-weight:700;cursor:pointer;border:none;transition:.2s;padding:4px;text-align:center}
+.mem-cell.open{background:#fff;color:var(--ink);border:2px solid var(--brand)}
+.mem-cell.matched{background:var(--ok-soft);color:var(--ok);border:2px solid var(--ok);cursor:default}
+
+/* --------- Đọc --------- */
+.reading .line{padding:8px 10px;border-radius:10px;transition:.2s;cursor:pointer}
+.reading .line:hover{background:var(--card2)}
+.reading .line.speaking{background:var(--brand-soft);box-shadow:0 0 0 2px var(--brand) inset}
+.reading .spk-name{font-weight:800;color:var(--brand);font-family:var(--hz)}
+.reading .han{font-family:var(--hz);font-size:1.35em}
+.reading .py{color:var(--brand);font-size:.9em}
+.reading .vi{color:var(--ink-soft);font-size:.9em;font-style:italic}
+.hidden{display:none!important}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.switch{display:inline-flex;align-items:center;gap:6px;font-size:.88em;font-weight:600;color:var(--ink-soft);cursor:pointer;user-select:none}
+.switch input{width:38px;height:22px;appearance:none;background:var(--line);border-radius:99px;position:relative;cursor:pointer;transition:.2s}
+.switch input:checked{background:var(--brand)}
+.switch input::after{content:'';position:absolute;width:16px;height:16px;background:#fff;border-radius:50%;top:3px;left:3px;transition:.2s}
+.switch input:checked::after{left:19px}
+
+/* --------- Thông báo giọng đọc --------- */
+.voicewarn{background:var(--bad-soft);border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:12px 14px;margin:12px 0;font-size:.9em;display:none}
+.voicewarn.show{display:block}
+
+/* --------- Kết quả / Thống kê --------- */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.stat{background:linear-gradient(160deg,#fff,var(--card2));border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.stat .num{font-size:2em;font-weight:800;color:var(--brand)}
+.stat .lbl{font-size:.82em;color:var(--ink-soft);font-weight:600}
+.summary-box{background:var(--brand-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.summary-box h4{color:var(--brand);margin-bottom:6px}
+ul.clean{list-style:none;display:flex;flex-direction:column;gap:6px}
+ul.clean li{padding-left:20px;position:relative}
+ul.clean li::before{content:'▸';position:absolute;left:0;color:var(--brand)}
+.result-banner{border-radius:14px;padding:18px;text-align:center;margin-bottom:14px;font-weight:700}
+.footer-nav{display:flex;justify-content:space-between;margin-top:18px;gap:10px}
+.badge-pos{background:var(--brand-soft);color:var(--brand);border:1px solid var(--line)}
+
+/* --------- Toast --------- */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(120%);background:var(--bg);color:#fff;padding:12px 20px;border-radius:12px;font-weight:600;z-index:100;transition:.35s;box-shadow:var(--shadow)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+kbd{background:var(--bg2);color:#fff;border-radius:6px;padding:1px 7px;font-size:.85em;font-family:var(--hz)}
+.speed-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.speed-seg button{border:none;background:#fff;padding:6px 12px;cursor:pointer;font-weight:600;font-size:.85em}
+.speed-seg button.on{background:var(--brand);color:#fff}
+@media(max-width:640px){.sec-head h2{font-size:1.4em}.hz-detail .grid-frame,.canvas-wrap,.gifbox{width:200px;height:200px}.hint-char{font-size:135px}}
+</style>
+</head>
+<body>
+<!-- ============================== HEADER ============================== -->
+<header>
+  <div class="top">
+    <div class="brand"><span class="logo zh">学</span><span>HSK 3 · Bài 8</span></div>
+    <div class="spacer"></div>
+    <div class="tool">
+      <select id="voiceSelect" title="Chọn giọng đọc tiếng Trung"></select>
+      <select id="fontSelect" title="Chọn phông chữ tiếng Việt"></select>
+      <button id="btnHidePy" title="Ẩn/hiện pinyin (luyện nhớ Hán tự)">拼 Pinyin</button>
+      <button id="btnHideVi" title="Ẩn/hiện nghĩa tiếng Việt (luyện nhớ Hán tự)">🇻🇳 Nghĩa</button>
+      <button id="btnFontDown" title="Giảm cỡ chữ">A−</button>
+      <button id="btnFontUp" title="Tăng cỡ chữ">A+</button>
+      <span class="pill scorechip" id="scoreChip" title="Tổng điểm">★ 0</span>
+      <button id="btnReset" title="Đặt lại toàn bộ tiến trình">↺ Đặt lại</button>
+    </div>
+  </div>
+  <div class="progwrap">
+    <div class="progbar"><div class="progfill" id="progFill"></div></div>
+    <div class="progtxt" id="progTxt">Tiến trình học tập: 0%</div>
+  </div>
+</header>
+
+<!-- ============================== NAV ============================== -->
+<nav><div class="navscroll" id="nav"></div></nav>
+
+<!-- ============================== MAIN ============================== -->
+<main id="main"></main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+/* ============================================================================
+   2. DỮ LIỆU BÀI HỌC HSK 3 (3.0) - BÀI 1: 我们去机场接你们
+   ============================================================================ */
+const LESSON = {
+  "unit_num": 8,
+  "title": "今天我出院了",
+  "pinyin": "Jīntiān wǒ chūyuàn le",
+  "en": "Today I was discharged from the hospital",
+  "vi": "Hôm nay tôi đã xuất viện",
+  "objectives": [
+    {
+      "vi": "Hiểu và miêu tả việc đi khám bệnh và cách uống thuốc.",
+      "en": "Understand and describe medical visits and ways of taking medicine."
+    },
+    {
+      "vi": "Trao đổi về tình trạng sức khỏe, việc tập luyện và các thói quen lành mạnh.",
+      "en": "Discuss physical conditions, exercise, and healthy habits."
+    },
+    {
+      "vi": "Dùng 下去 sau động từ hoặc tính từ để diễn tả một hành động tiếp diễn.",
+      "en": "Use 下去 after a verb or adjective to express that an action"
+    },
+    {
+      "vi": "Đặt bổ ngữ chỉ địa điểm đúng vị trí trong động từ ly hợp.",
+      "en": "Place complements correctly inside separable (verb-object) words."
+    },
+    {
+      "vi": "Dùng bổ ngữ chỉ thời lượng với động từ khoảnh khắc để diễn tả đã bao lâu kể từ khi một hành động kết thúc.",
+      "en": "Use the complement of duration to express how much time has passed since an instantaneous (non-durative) action ended."
+    },
+    {
+      "vi": "Dùng 时间／事件 + 以前／以后／前／后 để xác định thời điểm của một hành động.",
+      "en": "Use 时间／事件 + 以前／以后／前／后 to locate an action"
+    },
+    {
+      "vi": "Hỏi han về bệnh tật, việc nằm viện, hồi phục và lời khuyên của bác sĩ.",
+      "en": "Ask about illnesses, hospital stays, recovery, and medical advice."
+    }
+  ],
+  "words": [
+    {
+      "id": "w1",
+      "han": "最近",
+      "py": "zuìjìn",
+      "pos": "danh từ",
+      "en": "lately; recently",
+      "vi": "gần đây",
+      "ex": {
+        "han": "你最近怎么样？",
+        "py": "Nǐ zuìjìn zěnmeyàng？",
+        "vi": "Dạo này bạn thế nào?",
+        "en": "How have you been lately?"
+      }
+    },
+    {
+      "id": "w2",
+      "han": "常",
+      "py": "cháng",
+      "pos": "phó từ",
+      "en": "often",
+      "vi": "thường; thường xuyên",
+      "ex": {
+        "han": "我常去体育馆锻炼。",
+        "py": "Wǒchángqù tǐyùguǎn duànliàn。",
+        "vi": "Tôi thường đến nhà thi đấu tập luyện.",
+        "en": "I often go to the gym to work out."
+      }
+    },
+    {
+      "id": "w3",
+      "han": "体育馆",
+      "py": "tǐyùguǎn",
+      "pos": "danh từ",
+      "en": "gymnasium",
+      "vi": "nhà thi đấu; phòng thể dục",
+      "ex": {
+        "han": "学校的体育馆很大。",
+        "py": "Xuéxiào de tǐyùguǎn hěndà。",
+        "vi": "Nhà thi đấu của trường rất lớn.",
+        "en": "The school gym is very big."
+      }
+    },
+    {
+      "id": "w4",
+      "han": "习惯",
+      "py": "xíguàn",
+      "pos": "danh từ/động từ",
+      "en": "habit; be used to",
+      "vi": "thói quen; quen với",
+      "ex": {
+        "han": "早睡早起是个好习惯。",
+        "py": "Zǎoshuìzǎoqǐ shì gè hǎo xíguàn。",
+        "vi": "Ngủ sớm dậy sớm là thói quen tốt.",
+        "en": "Sleeping and rising early is a good habit."
+      }
+    },
+    {
+      "id": "w5",
+      "han": "胖",
+      "py": "pàng",
+      "pos": "tính từ",
+      "en": "fat; overweight",
+      "vi": "béo",
+      "ex": {
+        "han": "他最近胖了一点儿。",
+        "py": "Tā zuìjìn pàng le yìdiǎnr。",
+        "vi": "Gần đây anh ấy béo lên một chút.",
+        "en": "He's gotten a bit heavier recently."
+      }
+    },
+    {
+      "id": "w6",
+      "han": "健康",
+      "py": "jiànkāng",
+      "pos": "tính từ",
+      "en": "healthy",
+      "vi": "khỏe mạnh",
+      "ex": {
+        "han": "多运动身体才健康。",
+        "py": "Duō yùndòng shēntǐ cái jiànkāng。",
+        "vi": "Vận động nhiều thì cơ thể mới khỏe.",
+        "en": "Exercise more to stay healthy."
+      }
+    },
+    {
+      "id": "w7",
+      "han": "以后",
+      "py": "yǐhòu",
+      "pos": "danh từ",
+      "en": "after; afterward",
+      "vi": "sau; sau này",
+      "ex": {
+        "han": "以后我想多锻炼。",
+        "py": "Yǐhòu wǒ xiǎng duō duànliàn。",
+        "vi": "Sau này tôi muốn tập luyện nhiều hơn.",
+        "en": "From now on I want to exercise more."
+      }
+    },
+    {
+      "id": "w8",
+      "han": "羽毛球",
+      "py": "yǔmáoqiú",
+      "pos": "danh từ",
+      "en": "badminton",
+      "vi": "cầu lông",
+      "ex": {
+        "han": "我们周末去打羽毛球吧。",
+        "py": "Wǒmen zhōumò qù dǎ yǔmáoqiú ba。",
+        "vi": "Cuối tuần chúng ta đi đánh cầu lông nhé.",
+        "en": "Let's play badminton this weekend."
+      }
+    },
+    {
+      "id": "w9",
+      "han": "耳朵",
+      "py": "ěrduo",
+      "pos": "danh từ",
+      "en": "ear",
+      "vi": "tai",
+      "ex": {
+        "han": "我的耳朵有点儿不舒服。",
+        "py": "Wǒ de ěrduǒ yǒudiǎnr bù shūfú。",
+        "vi": "Tai tôi hơi khó chịu.",
+        "en": "My ear feels a bit uncomfortable."
+      }
+    },
+    {
+      "id": "w10",
+      "han": "感冒",
+      "py": "gǎnmào",
+      "pos": "động từ/danh từ",
+      "en": "catch a cold; cold",
+      "vi": "cảm cúm; bị cảm",
+      "ex": {
+        "han": "我感冒了，很难受。",
+        "py": "Wǒ gǎnmào le， hěn nánshòu。",
+        "vi": "Tôi bị cảm, rất khó chịu.",
+        "en": "I've caught a cold and feel awful."
+      }
+    },
+    {
+      "id": "w11",
+      "han": "发烧",
+      "py": "fāshāo",
+      "pos": "động từ",
+      "en": "have a fever",
+      "vi": "sốt",
+      "ex": {
+        "han": "他发烧了，得去医院。",
+        "py": "Tā fāshāo le， dé qù yīyuàn。",
+        "vi": "Cậu ấy sốt rồi, phải đi bệnh viện.",
+        "en": "He has a fever and needs to see a doctor."
+      }
+    },
+    {
+      "id": "w12",
+      "han": "低",
+      "py": "dī",
+      "pos": "tính từ",
+      "en": "low",
+      "vi": "thấp",
+      "ex": {
+        "han": "今天气温很低。",
+        "py": "Jīntiān qìwēn hěn dī。",
+        "vi": "Hôm nay nhiệt độ rất thấp.",
+        "en": "The temperature is very low today."
+      }
+    },
+    {
+      "id": "w13",
+      "han": "关心",
+      "py": "guānxīn",
+      "pos": "động từ",
+      "en": "be concerned about; care for",
+      "vi": "quan tâm",
+      "ex": {
+        "han": "谢谢你的关心。",
+        "py": "Xièxiè nǐ de guānxīn。",
+        "vi": "Cảm ơn sự quan tâm của bạn.",
+        "en": "Thank you for your concern."
+      }
+    },
+    {
+      "id": "w14",
+      "han": "注意",
+      "py": "zhùyì",
+      "pos": "động từ",
+      "en": "pay attention to",
+      "vi": "chú ý",
+      "ex": {
+        "han": "天冷了，注意身体。",
+        "py": "Tiānlěng le， zhùyì shēntǐ。",
+        "vi": "Trời lạnh rồi, chú ý giữ sức khỏe.",
+        "en": "It's cold, take care of yourself."
+      }
+    },
+    {
+      "id": "w15",
+      "han": "突然",
+      "py": "tūrán",
+      "pos": "tính từ/phó từ",
+      "en": "sudden; suddenly",
+      "vi": "đột nhiên",
+      "ex": {
+        "han": "他突然生病了。",
+        "py": "Tā tūrán shēngbìng le。",
+        "vi": "Anh ấy đột nhiên ngã bệnh.",
+        "en": "He suddenly fell ill."
+      }
+    },
+    {
+      "id": "w16",
+      "han": "住院",
+      "py": "zhùyuàn",
+      "pos": "động từ",
+      "en": "be in hospital",
+      "vi": "nằm viện",
+      "ex": {
+        "han": "他上周住院了。",
+        "py": "Tā shàngzhōu zhùyuàn le。",
+        "vi": "Tuần trước anh ấy nhập viện.",
+        "en": "He was hospitalized last week."
+      }
+    },
+    {
+      "id": "w17",
+      "han": "担心",
+      "py": "dānxīn",
+      "pos": "động từ",
+      "en": "worry",
+      "vi": "lo lắng",
+      "ex": {
+        "han": "别担心，他会好的。",
+        "py": "Bié dānxīn， tāhuì hǎo de。",
+        "vi": "Đừng lo, anh ấy sẽ khỏe thôi.",
+        "en": "Don't worry, he'll be fine."
+      }
+    },
+    {
+      "id": "w18",
+      "han": "腿",
+      "py": "tuǐ",
+      "pos": "danh từ",
+      "en": "leg",
+      "vi": "chân",
+      "ex": {
+        "han": "我的腿有点儿疼。",
+        "py": "Wǒ de tuǐ yǒudiǎnr téng。",
+        "vi": "Chân tôi hơi đau.",
+        "en": "My leg hurts a little."
+      }
+    },
+    {
+      "id": "w19",
+      "han": "病人",
+      "py": "bìngrén",
+      "pos": "danh từ",
+      "en": "patient",
+      "vi": "bệnh nhân",
+      "ex": {
+        "han": "医生正在看病人。",
+        "py": "Yīshēng zhèngzài kàn bìngrén。",
+        "vi": "Bác sĩ đang khám cho bệnh nhân.",
+        "en": "The doctor is seeing a patient."
+      }
+    },
+    {
+      "id": "w20",
+      "han": "差不多",
+      "py": "chàbuduō",
+      "pos": "phó từ/tính từ",
+      "en": "almost; similar",
+      "vi": "gần như; xấp xỉ",
+      "ex": {
+        "han": "我们差不多到了。",
+        "py": "Wǒmen chàbuduō dào le。",
+        "vi": "Chúng ta gần đến nơi rồi.",
+        "en": "We're almost there."
+      }
+    },
+    {
+      "id": "w21",
+      "han": "得",
+      "py": "děi",
+      "pos": "động từ năng nguyện",
+      "en": "need to; have to",
+      "vi": "phải; cần phải",
+      "ex": {
+        "han": "你得多休息。",
+        "py": "Nǐ dé duō xiūxī。",
+        "vi": "Bạn phải nghỉ ngơi nhiều hơn.",
+        "en": "You need to rest more."
+      }
+    },
+    {
+      "id": "w22",
+      "han": "开心",
+      "py": "kāixīn",
+      "pos": "tính từ",
+      "en": "happy",
+      "vi": "vui vẻ",
+      "ex": {
+        "han": "出院以后他很开心。",
+        "py": "Chūyuàn yǐhòu tā hěn kāixīn。",
+        "vi": "Sau khi xuất viện anh ấy rất vui.",
+        "en": "He was very happy after leaving hospital."
+      }
+    },
+    {
+      "id": "w23",
+      "han": "出院",
+      "py": "chūyuàn",
+      "pos": "động từ",
+      "en": "leave hospital; be discharged",
+      "vi": "xuất viện",
+      "ex": {
+        "han": "今天我出院了。",
+        "py": "Jīntiān wǒ chūyuàn le。",
+        "vi": "Hôm nay tôi xuất viện.",
+        "en": "I was discharged from hospital today."
+      }
+    },
+    {
+      "id": "w24",
+      "han": "开",
+      "py": "kāi",
+      "pos": "động từ",
+      "en": "prescribe",
+      "vi": "kê; kê đơn",
+      "ex": {
+        "han": "医生给我开了一些药。",
+        "py": "Yīshēng gěi wǒ kāi le yìxiē yào。",
+        "vi": "Bác sĩ kê cho tôi một ít thuốc.",
+        "en": "The doctor prescribed me some medicine."
+      }
+    },
+    {
+      "id": "w25",
+      "han": "种",
+      "py": "zhǒng",
+      "pos": "lượng từ",
+      "en": "kind; type",
+      "vi": "loại",
+      "ex": {
+        "han": "这种药一天吃三次。",
+        "py": "Zhèzhǒng yào yìtiān chī sāncì。",
+        "vi": "Loại thuốc này ngày uống ba lần.",
+        "en": "Take this kind of medicine three times a day."
+      }
+    },
+    {
+      "id": "w26",
+      "han": "方法",
+      "py": "fāngfǎ",
+      "pos": "danh từ",
+      "en": "method",
+      "vi": "phương pháp",
+      "ex": {
+        "han": "这是一个锻炼的好方法。",
+        "py": "Zhèshì yígè duànliàn de hǎo fāngfǎ。",
+        "vi": "Đây là một phương pháp tập luyện tốt.",
+        "en": "This is a good way to exercise."
+      }
+    },
+    {
+      "id": "w27",
+      "han": "其他",
+      "py": "qítā",
+      "pos": "đại từ",
+      "en": "other",
+      "vi": "khác; những cái khác",
+      "ex": {
+        "han": "其他人都很健康。",
+        "py": "Qítārén dōu hěn jiànkāng。",
+        "vi": "Những người khác đều rất khỏe mạnh.",
+        "en": "Everyone else is healthy."
+      }
+    },
+    {
+      "id": "w28",
+      "han": "心里",
+      "py": "xīnli",
+      "pos": "danh từ",
+      "en": "mind; heart",
+      "vi": "trong lòng; trong tâm trí",
+      "ex": {
+        "han": "听到他出院，我心里很高兴。",
+        "py": "Tīngdào tā chūyuàn， wǒ xīnlǐ hěn gāoxìng。",
+        "vi": "Nghe tin anh ấy xuất viện, trong lòng tôi rất vui.",
+        "en": "I felt happy to hear he left the hospital."
+      }
+    }
+  ],
+  "chars": [
+    {
+      "c": "最",
+      "py": "zuìjìn",
+      "vi": "gần đây",
+      "en": "lately; recently",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "近",
+      "py": "zuìjìn",
+      "vi": "gần đây",
+      "en": "lately; recently",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "常",
+      "py": "cháng",
+      "vi": "thường; thường xuyên",
+      "en": "often",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "体",
+      "py": "tǐyùguǎn",
+      "vi": "nhà thi đấu; phòng thể dục",
+      "en": "gymnasium",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "育",
+      "py": "tǐyùguǎn",
+      "vi": "nhà thi đấu; phòng thể dục",
+      "en": "gymnasium",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "馆",
+      "py": "tǐyùguǎn",
+      "vi": "nhà thi đấu; phòng thể dục",
+      "en": "gymnasium",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "习",
+      "py": "xíguàn",
+      "vi": "thói quen; quen với",
+      "en": "habit; be used to",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "惯",
+      "py": "xíguàn",
+      "vi": "thói quen; quen với",
+      "en": "habit; be used to",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "胖",
+      "py": "pàng",
+      "vi": "béo",
+      "en": "fat; overweight",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "健",
+      "py": "jiànkāng",
+      "vi": "khỏe mạnh",
+      "en": "healthy",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "康",
+      "py": "jiànkāng",
+      "vi": "khỏe mạnh",
+      "en": "healthy",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "以",
+      "py": "yǐhòu",
+      "vi": "sau; sau này",
+      "en": "after; afterward",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "后",
+      "py": "yǐhòu",
+      "vi": "sau; sau này",
+      "en": "after; afterward",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "羽",
+      "py": "yǔmáoqiú",
+      "vi": "cầu lông",
+      "en": "badminton",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "毛",
+      "py": "yǔmáoqiú",
+      "vi": "cầu lông",
+      "en": "badminton",
+      "strokes": 8,
+      "gif": null
+    },
+    {
+      "c": "球",
+      "py": "yǔmáoqiú",
+      "vi": "cầu lông",
+      "en": "badminton",
+      "strokes": 8,
+      "gif": null
+    }
+  ],
+  "grammar": {
+    "point": "4.1 看上去 / 看起来",
+    "intro": "Bài 8 bao gồm các cấu trúc ngữ pháp trọng tâm giúp nâng cao khả năng giao tiếp và làm bài thi HSK 3.",
+    "blocks": [
+      {
+        "h": "4.1 看上去 / 看起来",
+        "body": "Cụm từ 看上去 và 看起来 diễn tả diện mạo, trạng thái hoặc cảm nhận trực quan về một người hay sự vật (trông có vẻ, nhìn qua).",
+        "formula": [
+          [
+            "Chủ ngữ + động từ/tính từ + 下去",
+            "Cấu trúc trọng tâm"
+          ]
+        ],
+        "ex": [
+          {
+            "han": "我今年胖了十多斤，不能再胖下去了。",
+            "py": "",
+            "vi": "Năm nay tôi béo lên hơn 10 cân, không thể tiếp tục béo thêm nữa."
+          },
+          {
+            "han": "她读完了第一个问题，后面的你读下去。",
+            "py": "",
+            "vi": "她读完了第一个问题，后面的你读下去。"
+          },
+          {
+            "han": "这几天太热了，如果再热下去就不能出门了。",
+            "py": "",
+            "vi": "这几天太热了，如果再热下去就不能出门了。"
+          }
+        ]
+      },
+      {
+        "h": "4.2 Đại từ nghi vấn dùng trong câu trần thuật",
+        "body": "Các đại từ nghi vấn như 哪儿 (đâu), 什么 (gì), 谁 (ai), 哪 (nào)... dùng trong câu trần thuật biểu thị đối tượng hoặc sự việc không xác định (không dùng để hỏi).",
+        "formula": [
+          [
+            "Chủ ngữ + Cụm từ",
+            "Cấu trúc trọng tâm"
+          ]
+        ],
+        "ex": [
+          {
+            "han": "昨天游完泳以后，我的耳朵一直有点儿疼。",
+            "py": "",
+            "vi": "Sau khi bơi xong hôm qua, tai tôi cứ bị đau suốt."
+          },
+          {
+            "han": "今年夏天只下了两次雨。",
+            "py": "",
+            "vi": "今年夏天只下了两次雨。"
+          },
+          {
+            "han": "小张下个月跟他女朋友结婚。",
+            "py": "",
+            "vi": "小张下个月跟他女朋友结婚。"
+          },
+          {
+            "han": "他住了三天院。",
+            "py": "",
+            "vi": "他住了三天院。"
+          }
+        ]
+      },
+      {
+        "h": "4.3 Định ngữ nhiều tầng (nhiều bổ nghĩa)",
+        "body": "Một danh từ có thể có nhiều định ngữ cùng lúc (định ngữ nhiều tầng). Thứ tự thông thường: Cụm số lượng hoặc cụm chỉ thị + Cụm miêu tả hành động/trạng thái + Danh từ trung tâm.",
+        "formula": [
+          [
+            "Chủ ngữ + động từ khoảnh khắc (không kéo dài) + thời lượng + 了",
+            "Cấu trúc trọng tâm"
+          ]
+        ],
+        "ex": [
+          {
+            "han": "我上次来医院已经过去差不多两年了。",
+            "py": "",
+            "vi": "Lần trước tôi đến bệnh viện tính ra đã sắp 2 năm rồi."
+          },
+          {
+            "han": "她回家两个月了。",
+            "py": "",
+            "vi": "她回家两个月了。"
+          },
+          {
+            "han": "开学已经三个多星期了。",
+            "py": "",
+            "vi": "开学已经三个多星期了。"
+          }
+        ]
+      },
+      {
+        "h": "4.4 Các cấu trúc phụ thường gặp",
+        "body": "以为 (diễn tả suy nghĩ ban đầu không đúng thực tế, cứ tưởng là...). 好像 (diễn tả nhận định không chắc chắn, hình như/có vẻ). 应该 (diễn tả lời khuyên hoặc dự đoán hợp lý, nên/chắc là).",
+        "formula": [
+          [
+            "Chủ ngữ + Cụm từ",
+            "Cấu trúc trọng tâm"
+          ]
+        ],
+        "ex": [
+          {
+            "han": "这种药需要每天睡前吃一次。",
+            "py": "",
+            "vi": "Loại thuốc này cần uống mỗi ngày một lần trước khi đi ngủ."
+          },
+          {
+            "han": "我们决定下班后一起去看个电影。",
+            "py": "",
+            "vi": "我们决定下班后一起去看个电影。"
+          },
+          {
+            "han": "考完试以后，咱们一起去旅游吧。",
+            "py": "",
+            "vi": "考完试以后，咱们一起去旅游吧。"
+          }
+        ]
+      }
+    ]
+  },
+  "texts": [
+    {
+      "title": "Bài đọc 1 — Building a healthy exercise habit",
+      "context": "在学校的体育馆，李文遇到了陈天中。",
+      "lines": [
+        {
+          "sp": "A",
+          "sppy": "",
+          "han": "今天我出院了",
+          "py": "Jīntiān wǒ chūyuàn le",
+          "vi": "Hôm nay tôi đã xuất viện"
+        }
+      ]
+    },
+    {
+      "title": "Bài đọc 2 — An earache after swimming",
+      "context": "在教室，安妮问候陈天中。",
+      "lines": [
+        {
+          "sp": "A",
+          "sppy": "",
+          "han": "今天我出院了",
+          "py": "Jīntiān wǒ chūyuàn le",
+          "vi": "Hôm nay tôi đã xuất viện"
+        }
+      ]
+    },
+    {
+      "title": "Bài đọc 3 — Visiting a patient in hospital",
+      "context": "在医院病房，安妮探望陈天中。",
+      "lines": [
+        {
+          "sp": "A",
+          "sppy": "",
+          "han": "今天我出院了",
+          "py": "Jīntiān wǒ chūyuàn le",
+          "vi": "Hôm nay tôi đã xuất viện"
+        }
+      ]
+    },
+    {
+      "title": "Bài đọc 4 — Instructions after leaving hospital",
+      "context": "在家里，陈天中吃药、休息。",
+      "lines": [
+        {
+          "sp": "Bài đọc",
+          "sppy": "",
+          "han": "今天我出院了。出院前，医生给我开了几种药，而且告诉了我吃药的方法。有一种药需要每天睡前吃一次，其他几种每天吃三次，饭后吃。除了吃药，医生还说最重要的是多休息。我都记在心里了，回家以后一定会多注意。希望我的腿能快一点儿好。",
+          "py": "",
+          "vi": "今天我出院了。出院前，医生给我开了几种药，而且告诉了我吃药的方法。有一种药需要每天睡前吃一次，其他几种每天吃三次，饭后吃。除了吃药，医生还说最重要的是多休息。我都记在心里了，回家以后一定会多注意。希望我的腿能快一点儿好。"
+        }
+      ]
+    }
+  ],
+  "tongue": [
+    {
+      "han": "吃葡萄不吐葡萄皮，不吃葡萄倒吐葡萄皮。",
+      "py": "Chī pútao bù tǔ pútao pí...",
+      "vi": "Ăn nho không nhả vỏ nho."
+    },
+    {
+      "han": "黑化肥发灰，灰化肥发黑。",
+      "py": "Hēi huàféi fā huī...",
+      "vi": "Phân bón hóa học đen hóa xám."
+    }
+  ]
+};
+
+/* ============================================================================
+   3. CORE — Trạng thái, LocalStorage, TTS, Điều hướng, Tiến trình, Điểm số
+   ============================================================================ */
+const STORE_KEY = "hsk3_unit_08_v3";
+const DEFAULT_STATE = {
+  score:0, maxScore:0,
+  learnedWords:{}, reviewWords:{},
+  charStatus:{},
+  visited:{},
+  fontScale:1, voiceURI:null, speed:"normal",
+  hidePy:false, hideVi:false,
+  uiFont:null
+};
+let STATE = load();
+
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(STORE_KEY)); if(s) return Object.assign({}, DEFAULT_STATE, s); }
+  catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(STATE)); }catch(e){} }
+
+/* --------- Điểm số --------- */
+const scoredKeys = {};
+function award(itemKey, points, maxPoints){
+  if(maxPoints===undefined) maxPoints=points>0?points:1;
+  if(!scoredKeys[itemKey]){
+    scoredKeys[itemKey]="counted";
+    STATE.maxScore += maxPoints;
+  }
+  if(scoredKeys[itemKey]!=="won" && points>0){
+    scoredKeys[itemKey]="won";
+    STATE.score += points;
+  }
+  save(); renderScore(); updateProgress();
+}
+function renderScore(){ document.getElementById('scoreChip').textContent = "★ "+STATE.score; }
+
+/* --------- Phông chữ tiếng Việt --------- */
+const UI_FONTS = [
+  {name:'Times New Roman (mặc định)', css:"'Times New Roman', Times, 'Liberation Serif', 'Tinos', serif"},
+  {name:'Arial', css:"Arial, 'Helvetica Neue', Helvetica, 'Liberation Sans', sans-serif"},
+  {name:'Tahoma', css:"Tahoma, Geneva, Verdana, sans-serif"},
+  {name:'Verdana', css:"Verdana, Geneva, Tahoma, sans-serif"},
+  {name:'Georgia', css:"Georgia, 'Times New Roman', serif"},
+  {name:'Calibri', css:"Calibri, 'Segoe UI', Candara, sans-serif"},
+  {name:'Segoe UI', css:"'Segoe UI', 'Segoe UI Variable', Tahoma, sans-serif"},
+  {name:'Roboto', css:"Roboto, 'Noto Sans', 'Droid Sans', sans-serif"},
+  {name:'Palatino', css:"'Palatino Linotype', 'Book Antiqua', Palatino, serif"},
+  {name:'Mặc định hệ thống', css:"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"}
+];
+function applyFont(css){ document.documentElement.style.setProperty('--ui-font', css || UI_FONTS[0].css); }
+function buildFontSelect(){
+  const sel=document.getElementById('fontSelect'); if(!sel) return;
+  sel.innerHTML='';
+  UI_FONTS.forEach(f=>{ const o=document.createElement('option'); o.value=f.css; o.textContent='🔤 '+f.name;
+    o.style.fontFamily=f.css; if(STATE.uiFont===f.css) o.selected=true; sel.appendChild(o); });
+}
+
+/* --------- Ẩn/hiện Pinyin & Nghĩa tiếng Việt --------- */
+function applyHideModes(){
+  document.body.classList.toggle('hide-py', !!STATE.hidePy);
+  document.body.classList.toggle('hide-vi', !!STATE.hideVi);
+  const on=(b,active,onLbl,offLbl)=>{ if(!b)return; b.textContent=active?onLbl:offLbl;
+    b.style.background=active?'#fff':''; b.style.color=active?'var(--brand)':''; b.style.borderColor=active?'#fff':''; b.style.fontWeight=active?'800':''; };
+  on(document.getElementById('btnHidePy'), STATE.hidePy, '拼 Hiện pinyin', '拼 Pinyin');
+  on(document.getElementById('btnHideVi'), STATE.hideVi, '🇻🇳 Hiện nghĩa', '🇻🇳 Nghĩa');
+}
+
+/* --------- C cỡ chữ --------- */
+function setFont(scale){
+  STATE.fontScale = Math.min(1.6, Math.max(0.8, scale));
+  document.documentElement.style.setProperty('--fs', STATE.fontScale);
+  save();
+}
+
+/* --------- Toast --------- */
+let toastT;
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+/* ---------------------------------------------------------------------------
+   TTS — Speech Synthesis (Phát âm tiếng Trung)
+   --------------------------------------------------------------------------- */
+const TTS = {
+  voices:[], zhVoices:[], current:null, ready:false,
+  speeds:{slow:0.7, normal:0.9, fast:1.1},
+  init(){
+    if(!('speechSynthesis' in window)){ this.showWarn(true); return; }
+    this.refresh();
+    window.speechSynthesis.onvoiceschanged = ()=>this.refresh();
+    let tries=0; const iv=setInterval(()=>{ this.refresh(); if(this.zhVoices.length||++tries>8) clearInterval(iv); },400);
+  },
+  refresh(){
+    this.voices = window.speechSynthesis.getVoices()||[];
+    this.zhVoices = this.voices.filter(v=>/^zh(\b|-|_)/i.test(v.lang)||/chinese|中文|普通话|國語|国语|mandarin/i.test(v.name));
+    const rank=(v)=>{
+      let s=0; const lang=(v.lang||'').toLowerCase(), name=(v.name||'').toLowerCase();
+      if(lang.startsWith('zh-cn')||lang==='zh_cn'||lang==='zh') s+=100;
+      else if(lang.startsWith('zh')) s+=60;
+      if(/enhanced|premium|natural|neural|siri/.test(name)) s+=40;
+      if(v.localService) s+=15;
+      if(/tingting|meijia|sinji|female|婷婷|美佳|女/.test(name)) s+=8;
+      return s;
+    };
+    this.zhVoices.sort((a,b)=>rank(b)-rank(a));
+    this.buildSelect();
+    if(this.zhVoices.length){
+      let v=null;
+      if(STATE.voiceURI) v=this.zhVoices.find(x=>x.voiceURI===STATE.voiceURI);
+      this.current = v || this.zhVoices[0];
+      this.showWarn(false); this.ready=true;
+    }else{
+      this.current=null; this.showWarn(true);
+    }
+  },
+  buildSelect(){
+    const sel=document.getElementById('voiceSelect');
+    if(!sel) return;
+    const cur = STATE.voiceURI || (this.current&&this.current.voiceURI);
+    sel.innerHTML='';
+    if(!this.zhVoices.length){ const o=document.createElement('option'); o.textContent='(Chưa có giọng tiếng Trung)'; sel.appendChild(o); return; }
+    this.zhVoices.forEach(v=>{
+      const o=document.createElement('option'); o.value=v.voiceURI;
+      o.textContent = v.name+' · '+v.lang+(v.localService?' ✓':'');
+      if(v.voiceURI===cur) o.selected=true;
+      sel.appendChild(o);
+    });
+  },
+  setVoice(uri){ const v=this.zhVoices.find(x=>x.voiceURI===uri); if(v){ this.current=v; STATE.voiceURI=uri; save(); } },
+  setSpeed(s){ STATE.speed=s; save(); },
+  showWarn(show){
+    let w=document.getElementById('voiceWarn');
+    if(w) w.classList.toggle('show', show);
+  },
+  speak(text, opts){
+    opts=opts||{};
+    if(!('speechSynthesis' in window)){ toast('Trình duyệt không hỗ trợ phát âm.'); return; }
+    if(!this.current){ this.refresh(); if(!this.current){ toast('Chưa có giọng tiếng Trung.'); this.showWarn(true); return; } }
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.voice=this.current; u.lang=this.current.lang||'zh-CN';
+    u.rate = opts.rate || this.speeds[STATE.speed] || 0.9;
+    u.pitch = 1;
+    if(opts.onend) u.onend=opts.onend;
+    if(opts.onstart) u.onstart=opts.onstart;
+    window.speechSynthesis.speak(u);
+    return u;
+  },
+  stop(){ if('speechSynthesis' in window) window.speechSynthesis.cancel(); }
+};
+
+/* --------- Điều hướng & Tiến trình --------- */
+const SECTIONS = [
+  {id:"intro", n:1, label:"Giới thiệu", build:buildIntro},
+  {id:"vocab", n:2, label:"Từ vựng", build:buildVocab},
+  {id:"hanzi", n:3, label:"Hán tự", build:buildHanzi},
+  {id:"flash", n:4, label:"Flashcards", build:buildFlash},
+  {id:"vpractice", n:5, label:"Luyện từ vựng", build:buildVocabPractice},
+  {id:"grammar", n:6, label:"Ngữ pháp", build:buildGrammar},
+  {id:"reading", n:7, label:"Bài đọc", build:buildReading},
+  {id:"comp", n:8, label:"Đọc hiểu", build:buildComprehension},
+  {id:"listen", n:9, label:"Luyện nghe", build:buildListening},
+  {id:"writing", n:10, label:"Luyện viết", build:buildWriting},
+  {id:"speaking", n:11, label:"Luyện nói", build:buildSpeaking},
+  {id:"review", n:12, label:"Củng cố", build:buildReview},
+  {id:"quiz", n:13, label:"Quiz tổng hợp", build:buildQuiz}
+];
+let currentSection = "intro";
+
+function buildNav(){
+  const nav=document.getElementById('nav'); nav.innerHTML='';
+  SECTIONS.forEach(s=>{
+    const b=document.createElement('button'); b.dataset.id=s.id;
+    b.innerHTML='<span class="n">'+s.n+'</span><span>'+s.label+'</span>';
+    b.onclick=()=>goto(s.id);
+    nav.appendChild(b);
+  });
+}
+function goto(id){
+  TTS.stop();
+  currentSection=id;
+  STATE.visited[id]=true; save();
+  document.querySelectorAll('.section').forEach(el=>el.classList.toggle('active', el.id==='sec-'+id));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active', b.dataset.id===id));
+  updateNavDone();
+  updateProgress();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function updateNavDone(){
+  document.querySelectorAll('#nav button').forEach(b=>{
+    if(STATE.visited[b.dataset.id]) b.classList.add('done');
+  });
+}
+function updateProgress(){
+  const visited=Object.keys(STATE.visited).filter(k=>STATE.visited[k]).length;
+  const secPct = visited/SECTIONS.length;
+  const words = LESSON.words.length;
+  const wl = Object.keys(STATE.learnedWords).filter(k=>STATE.learnedWords[k]).length;
+  const cs = Object.keys(STATE.charStatus).length;
+  const wordPct = words? wl/words : 0;
+  const charPct = LESSON.chars.length? cs/LESSON.chars.length : 0;
+  const scorePct = STATE.maxScore? Math.min(1, STATE.score/STATE.maxScore) : 0;
+  const pct = Math.round((secPct*0.4 + wordPct*0.25 + charPct*0.15 + scorePct*0.2)*100);
+  document.getElementById('progFill').style.width=pct+'%';
+  document.getElementById('progTxt').textContent='Tiến trình học tập: '+pct+'%  ·  Từ đã nhớ '+wl+'/'+words+'  ·  Hán tự đã luyện '+cs+'/'+LESSON.chars.length;
+}
+
+/* --------- Tiện ích chung --------- */
+function el(tag, cls, html){ const e=document.createElement(tag); if(cls)e.className=cls; if(html!==undefined)e.innerHTML=html; return e; }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function spkBtn(text, label){ const b=el('button','spk','🔊 '+(label||'Nghe')); b.onclick=(e)=>{e.stopPropagation();TTS.speak(text);}; return b; }
+
+function speedControl(){
+  const wrap=el('div','speed-seg');
+  [['slow','Chậm'],['normal','Bình thường'],['fast','Nhanh']].forEach(([k,lbl])=>{
+    const b=el('button',STATE.speed===k?'on':'',lbl);
+    b.onclick=()=>{ TTS.setSpeed(k); wrap.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); };
+    wrap.appendChild(b);
+  });
+  return wrap;
+}
+
+function cjk(s){ return /[㐀-鿿豈-﫿　-〿＀-￯]/.test(String(s)); }
+function zhSpan(text, tag){ tag=tag||'span'; return '<'+tag+(cjk(text)?' class="zh"':'')+'>'+text+'</'+tag+'>'; }
+
+/* ===== Khung bài tập trắc nghiệm dùng chung ===== */
+function makeMCQ(parent, {key, q, qzh, options, correct, explain}){
+  const block=el('div','ex-block');
+  const qd=el('div','q'); qd.innerHTML=(q||'')+(qzh?' '+zhSpan(qzh):'');
+  block.appendChild(qd);
+  const opts=el('div','opts');
+  let answered=false;
+  const order=shuffle(options.map((o,i)=>({o,i})));
+  order.forEach(({o,i})=>{
+    const btn=el('button','opt'); btn.innerHTML=zhSpan(o);
+    btn.onclick=()=>{
+      if(answered) return; answered=true;
+      opts.querySelectorAll('.opt').forEach(x=>x.classList.add('disabled'));
+      const correctText = options[correct];
+      if(i===correct){ btn.classList.add('correct'); fb.className='feedback show ok'; fb.innerHTML='✅ Chính xác! '+(explain||''); award(key,1); }
+      else{
+        btn.classList.add('wrong'); fb.className='feedback show bad';
+        fb.innerHTML='❌ Chưa đúng. Đáp án đúng: '+zhSpan(correctText,'b')+'. '+(explain||''); award(key,0);
+        opts.querySelectorAll('.opt').forEach(x=>{ if(x.textContent===correctText) x.classList.add('correct'); });
+      }
+    };
+    opts.appendChild(btn);
+  });
+  block.appendChild(opts);
+  const fb=el('div','feedback'); block.appendChild(fb);
+  parent.appendChild(block);
+  return block;
+}
+
+/* ===== Nhập text điền từ ===== */
+function makeFill(parent, {key, q, qzh, accept, explain, placeholder}){
+  const block=el('div','ex-block');
+  const qd=el('div','q'); qd.innerHTML=(q||'')+(qzh?' '+zhSpan(qzh):''); block.appendChild(qd);
+  const row=el('div',''); row.style.display='flex'; row.style.gap='8px'; row.style.flexWrap='wrap';
+  const inp=el('input','input'); inp.placeholder=placeholder||'Nhập đáp án…';
+  const btn=el('button','btn btn-primary btn-sm','Kiểm tra');
+  row.appendChild(inp); row.appendChild(btn); block.appendChild(row);
+  const fb=el('div','feedback'); block.appendChild(fb);
+  const norm=s=>(s||'').trim().toLowerCase().replace(/[\s，,。!！？?]/g,'');
+  let answered=false;
+  const check=()=>{
+    if(answered) return;
+    const val=norm(inp.value);
+    const ok=accept.map(norm).includes(val);
+    answered=true; inp.disabled=true; btn.disabled=true;
+    if(ok){ fb.className='feedback show ok'; fb.innerHTML='✅ Chính xác! '+(explain||''); award(key,1); }
+    else{ fb.className='feedback show bad'; fb.innerHTML='❌ Chưa đúng. Đáp án đúng: '+zhSpan(accept[0],'b')+'. '+(explain||''); award(key,0); }
+  };
+  btn.onclick=check; inp.onkeydown=e=>{ if(e.key==='Enter') check(); };
+  parent.appendChild(block);
+}
+
+function retryBtn(label, fn){ const b=el('button','btn btn-ghost btn-sm','↻ '+(label||'Làm lại')); b.onclick=fn; return b; }
+
+/* ===== Nối cặp ===== */
+function makeMatch(parent, {key, title, pairs, explain}){
+  const block=el('div','ex-block');
+  if(title) block.appendChild(el('div','q', title));
+  const wrap=el('div',''); wrap.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px';
+  const colL=el('div','opts'), colR=el('div','opts');
+  const lefts=shuffle(pairs.map((p,i)=>({v:p.l,i}))), rights=shuffle(pairs.map((p,i)=>({v:p.r,i})));
+  let selL=null, matched=0;
+  const fb=el('div','feedback');
+  lefts.forEach(p=>{ const b=el('button','opt'); b.innerHTML=zhSpan(p.v); b.dataset.i=p.i;
+    b.onclick=()=>{ if(b.classList.contains('correct'))return; colL.querySelectorAll('.opt').forEach(x=>x.style.outline=''); selL=b; b.style.outline='3px solid var(--brand)'; };
+    colL.appendChild(b); });
+  rights.forEach(p=>{ const b=el('button','opt'); b.innerHTML='<span>'+p.v+'</span>'; b.dataset.i=p.i;
+    b.onclick=()=>{ if(!selL||b.classList.contains('correct'))return;
+      if(selL.dataset.i===b.dataset.i){ selL.classList.add('correct');selL.classList.add('disabled'); b.classList.add('correct');b.classList.add('disabled'); selL.style.outline=''; selL=null; matched++;
+        if(matched===pairs.length){ fb.className='feedback show ok'; fb.innerHTML='✅ Hoàn thành! '+(explain||''); award(key,1);} }
+      else{ const s=selL; s.classList.add('wrong'); b.classList.add('wrong'); setTimeout(()=>{s.classList.remove('wrong');b.classList.remove('wrong');s.style.outline='';},600); selL=null; award(key,0); }
+    };
+    colR.appendChild(b); });
+  wrap.appendChild(colL); wrap.appendChild(colR); block.appendChild(wrap); block.appendChild(fb);
+  parent.appendChild(block);
+}
+
+/* ===== Sắp xếp từ ===== */
+function makeArrange(parent, {key, q, qzh, tokens, answer, explain}){
+  const block=el('div','ex-block');
+  const qd=el('div','q'); qd.innerHTML=(q||'')+(qzh?' '+zhSpan(qzh):''); block.appendChild(qd);
+  const zone=el('div','drop-zone'); block.appendChild(zone);
+  const pool=el('div','chips'); block.appendChild(pool);
+  const placed=[];
+  shuffle(tokens).forEach(t=>{
+    const c=el('button','chip-word zh',t);
+    c.onclick=()=>{ if(c.classList.contains('used'))return; c.classList.add('used'); const p=el('button','chip-word zh',t);
+      p.onclick=()=>{ p.remove(); c.classList.remove('used'); const k=placed.indexOf(p); if(k>-1)placed.splice(k,1); };
+      zone.appendChild(p); placed.push(p); };
+    pool.appendChild(c);
+  });
+  const row=el('div','toolbar');
+  const chk=el('button','btn btn-primary btn-sm','Kiểm tra');
+  row.appendChild(chk); block.appendChild(row);
+  const fb=el('div','feedback'); block.appendChild(fb);
+  let done=false;
+  chk.onclick=()=>{ if(done)return; const got=placed.map(p=>p.textContent).join('');
+    const target=answer.join('');
+    if(got===target){ done=true; fb.className='feedback show ok'; fb.innerHTML='✅ Chính xác! <span class="zh">'+answer.join(' ')+'</span> — '+(explain||''); award(key,1); }
+    else{ fb.className='feedback show bad'; fb.innerHTML='❌ Chưa đúng. Gợi ý đáp án: <b class="zh">'+answer.join(' ')+'</b>'; award(key,0); }
+  };
+  parent.appendChild(block);
+}
+
+/* ============================================================================
+   4. CÁC PHẦN HỌC
+   ============================================================================ */
+
+/* ---------- PHẦN 1: GIỚI THIỆU ---------- */
+function buildIntro(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 1','Giới thiệu bài học','Làm quen với mục tiêu, từ vựng và ngữ pháp của Bài 1 - HSK 3 (3.0).'));
+  const card=el('div','card');
+  card.innerHTML='<div style="text-align:center">'+
+    '<div class="hz-big zh" style="color:var(--brand)">'+LESSON.title+'</div>'+
+    '<div class="pinyin" style="font-size:1.2em;margin-top:6px">'+LESSON.pinyin+'</div>'+
+    '<div style="color:var(--ink-soft);font-weight:600">'+LESSON.vi+'</div>'+
+    '<div style="color:var(--muted);font-size:.9em">'+LESSON.en+'</div>'+
+    '<div style="margin-top:10px"><span class="tag">'+LESSON.level+'</span> <span class="tag">⏱ '+LESSON.duration+'</span></div></div>';
+  const pb=el('div',''); pb.style.textAlign='center'; pb.style.marginTop='10px';
+  pb.appendChild(spkBtn(LESSON.title,'Nghe tên bài')); card.appendChild(pb);
+  c.appendChild(card);
+
+  const obj=el('div','card');
+  obj.appendChild(el('h3','','🎯 Mục tiêu bài học'));
+  obj.appendChild(el('p','','Sau bài học này, học sinh có thể:'));
+  const ul=el('ul','clean'); ul.style.marginTop='6px';
+  LESSON.objectives.forEach(o=>{ ul.appendChild(el('li','','<b>'+o.vi+'</b><br><small style="color:var(--muted)">'+o.en+'</small>')); });
+  obj.appendChild(ul); c.appendChild(obj);
+
+  const voc=el('div','card');
+  voc.appendChild(el('h3','','📚 Từ vựng trọng tâm ('+LESSON.words.length+' từ mới)'));
+  const g=el('div','chips'); g.style.marginTop='8px';
+  LESSON.words.forEach(w=>{ const t=el('span','chip-word zh'); t.innerHTML=w.han+' <small style="color:var(--muted)">'+w.py+'</small>'; t.style.cursor='pointer'; t.onclick=()=>TTS.speak(w.han); g.appendChild(t); });
+  voc.appendChild(g); c.appendChild(voc);
+
+  const gr=el('div','card');
+  gr.appendChild(el('h3','','📐 Ngữ pháp trọng tâm'));
+  gr.appendChild(el('p','','1. Cấu trúc miêu tả ngoại hình: <b class="zh">看地上 / 看起来</b>.<br>2. Đại từ nghi vấn dùng trong câu trần thuật: <b class="zh">哪儿、什么、谁、哪</b>.<br>3. Định ngữ nhiều tầng (<b class="zh">多重定语</b>).'));
+  c.appendChild(gr);
+  c.appendChild(navFooter('intro'));
+}
+
+function secHead(kicker,title,desc){
+  const h=el('div','sec-head');
+  h.innerHTML='<div class="kicker">'+kicker+'</div><h2>'+title+'</h2><p>'+desc+'</p>';
+  return h;
+}
+function navFooter(id){
+  const idx=SECTIONS.findIndex(s=>s.id===id);
+  const f=el('div','footer-nav');
+  const prev=el('button','btn btn-ghost', idx>0?'← '+SECTIONS[idx-1].label:'');
+  const next=el('button','btn btn-primary', idx<SECTIONS.length-1?SECTIONS[idx+1].label+' →':'Hoàn tất ✓');
+  if(idx>0) prev.onclick=()=>goto(SECTIONS[idx-1].id); else prev.style.visibility='hidden';
+  next.onclick=()=>{ if(idx<SECTIONS.length-1) goto(SECTIONS[idx+1].id); else { toast('Bạn đã hoàn thành bài học! 🎉'); goto('review'); } };
+  f.appendChild(prev); f.appendChild(next); return f;
+}
+
+/* ---------- PHẦN 2: TỪ VỰNG ---------- */
+const WORD_IMG = {
+  w1:'🤔', w2:'👥', w3:'📏', w4:'🧍', w5:'📐', w6:'🚶',
+  w7:'🤝', w8:'🧳', w9:'🔍', w10:'📦', w11:'🔢', w12:'❓',
+  w13:'⭐', w14:'😰', w15:'🛂', w16:'💁', w17:'💡', w18:'🧍‍♂️',
+  w19:'↔️', w20:'✂️', w21:'💇', w22:'🌟', w23:'🔎', w24:'❌',
+  w25:'🎒', w26:'🙌', w27:'🖼️'
+};
+function wordIllus(id){
+  const v=WORD_IMG[id]||'🀄';
+  const box=el('div','vcard-illus');
+  box.style.cssText='height:90px;border-radius:14px;display:grid;place-items:center;'+
+    'background:linear-gradient(160deg,var(--brand-soft),#fff);border:1px solid var(--line);margin-bottom:6px;overflow:hidden';
+  box.innerHTML='<span style="font-size:52px;line-height:1">'+v+'</span>';
+  return box;
+}
+function buildVocab(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 2','Từ vựng HSK 3','Nhấn 🔊 để nghe âm chuẩn. Nhấn “Xem cách viết” để xem thứ tự nét.'));
+  const grid=el('div','grid g2');
+  LESSON.words.forEach(w=>{
+    const card=el('div','card vcard');
+    card.appendChild(wordIllus(w.id));
+    const top=el('div','top-row');
+    top.innerHTML='<div><div class="han zh">'+w.han+'</div><div class="py">'+w.py+'</div></div><span class="tag badge-pos">'+w.pos+'</span>';
+    card.appendChild(top);
+    card.appendChild(el('div','mean','🇻🇳 <span class="gloss-vi">'+w.vi+'</span> <br><small>🇬🇧 '+w.en+'</small>'));
+    const ex=el('div','ex');
+    ex.innerHTML='<div class="exh zh">'+w.ex.han+'</div><div class="py">'+w.ex.py+'</div><div style="color:var(--ink-soft)">🇻🇳 <span class="gloss-vi">'+w.ex.vi+'</span> · 🇬🇧 '+w.ex.en+'</div>';
+    card.appendChild(ex);
+    const btns=el('div','btns');
+    btns.appendChild(spkBtn(w.han,'Từ'));
+    btns.appendChild(spkBtn(w.ex.han,'Câu'));
+    const jump=el('button','spk','✍️ Nét viết');
+    jump.onclick=()=>{ goto('hanzi'); selectHanzi(w.han[0]); };
+    btns.appendChild(jump);
+    card.appendChild(btns);
+    grid.appendChild(card);
+  });
+  c.appendChild(grid);
+  c.appendChild(navFooter('vocab'));
+}
+
+/* ---------- PHẦN 3: HÁN TỰ & THỨ TỰ NÉT ---------- */
+let HZ_SELECTED = LESSON.chars[0].c;
+function selectHanzi(ch){ const found=LESSON.chars.find(x=>x.c===ch); if(found){ HZ_SELECTED=ch; renderHanziDetail(); document.querySelectorAll('.hz-item').forEach(it=>it.classList.toggle('sel', it.dataset.c===ch)); } }
+function buildHanzi(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 3','Hán tự & Thứ tự nét','Chọn Hán tự để tập viết trong khung Mễ tự cách 米字格 và tự đánh giá mức độ thuộc nét.'));
+  const info=el('div','score-line'); info.style.background='var(--brand-soft)'; info.style.borderColor='var(--line)'; info.style.color='var(--brand)';
+  info.innerHTML='<span id="hzCounter"></span>'; c.appendChild(info);
+
+  const layout=el('div','hz-layout');
+  const list=el('div','hz-list'); list.id='hzList';
+  LESSON.chars.forEach(ch=>{
+    const it=el('div','hz-item'); it.dataset.c=ch.c;
+    if(ch.c===HZ_SELECTED) it.classList.add('sel');
+    it.innerHTML='<div class="c zh">'+ch.c+'</div><div class="meta"><div class="pinyin">'+ch.py+'</div>'+
+      '<div style="font-size:.85em">'+ch.vi+'</div><div class="st">'+ch.strokes+' nét</div></div><div class="mark" data-mark="'+ch.c+'"></div>';
+    it.onclick=()=>selectHanzi(ch.c);
+    list.appendChild(it);
+  });
+  const detail=el('div','hz-detail card'); detail.id='hzDetail';
+  layout.appendChild(list); layout.appendChild(detail);
+  c.appendChild(layout);
+
+  const need=el('div','card'); need.id='hzNeedPractice'; c.appendChild(need);
+  c.appendChild(navFooter('hanzi'));
+  renderHanziDetail(); refreshHzMarks();
+}
+function refreshHzMarks(){
+  const icon={remembered:'✅',practice:'🔁',notyet:'❔'};
+  LESSON.chars.forEach(ch=>{ const m=document.querySelector('[data-mark="'+ch.c+'"]'); if(m) m.textContent=icon[STATE.charStatus[ch.c]]||''; });
+  const done=Object.keys(STATE.charStatus).length;
+  const cnt=document.getElementById('hzCounter'); if(cnt) cnt.textContent='Hán tự đã đánh giá: '+done+' / '+LESSON.chars.length;
+  const np=document.getElementById('hzNeedPractice');
+  if(np){ const list=LESSON.chars.filter(ch=>STATE.charStatus[ch.c]==='practice'||STATE.charStatus[ch.c]==='notyet');
+    if(list.length){ np.style.display='block'; np.innerHTML='<h3>🔁 Cần luyện thêm ('+list.length+')</h3><p style="color:var(--ink-soft)">Các chữ này bạn đánh dấu chưa vững — hãy luyện lại:</p>';
+      const g=el('div','chips'); g.style.marginTop='8px';
+      list.forEach(ch=>{ const b=el('button','chip-word zh',ch.c); b.onclick=()=>selectHanzi(ch.c); g.appendChild(b); }); np.appendChild(g);
+    } else { np.style.display='none'; }
+  }
+}
+function renderHanziDetail(){
+  const d=document.getElementById('hzDetail'); if(!d) return;
+  const ch=LESSON.chars.find(x=>x.c===HZ_SELECTED)||LESSON.chars[0];
+  d.innerHTML='';
+  const head=el('div',''); head.style.textAlign='center';
+  head.innerHTML='<div class="hz-big zh" style="font-size:2.5em;color:var(--brand)">'+ch.c+'</div>'+
+    '<div class="pinyin" style="font-size:1.2em">'+ch.py+'</div>'+
+    '<div style="color:var(--ink-soft)">🇻🇳 <span class="gloss-vi">'+ch.vi+'</span> · 🇬🇧 '+ch.en+'</div>'+
+    '<div class="tag" style="margin-top:4px">Số nét: '+ch.strokes+'</div>';
+  d.appendChild(head);
+
+  d.appendChild(el('div','divider'));
+  d.appendChild(el('div','','<b>🎬 Animation thứ tự nét</b> <small style="color:var(--muted)">(tự động)</small>'));
+  const gifHost=el('div',''); gifHost.id='gifHost'; gifHost.style.marginTop='8px'; d.appendChild(gifHost);
+  renderGif(ch, gifHost);
+  const gifBtns=el('div','toolbar'); gifBtns.style.justifyContent='center'; gifBtns.style.marginTop='8px';
+  const bReplay=el('button','spk','↻ Phát lại');
+  bReplay.onclick=()=>replayStroke(ch, gifHost);
+  const bToggle=el('button','spk','👁 Ẩn/Hiện');
+  bToggle.onclick=()=>{ const cur=gifHost.style.display!=='none'; gifHost.style.display=cur?'none':''; };
+  gifBtns.appendChild(bReplay); gifBtns.appendChild(bToggle);
+  d.appendChild(gifBtns);
+
+  d.appendChild(el('div','divider'));
+  d.appendChild(el('b','','✍️ Luyện viết tay'));
+  const steps=el('div','toolbar'); steps.style.marginTop='8px';
+  const s1=el('button','btn btn-ghost btn-sm','1. Xem nét'),
+        s2=el('button','btn btn-ghost btn-sm','2. Viết theo nét mờ'),
+        s3=el('button','btn btn-ghost btn-sm','3. Tự viết');
+  steps.appendChild(s1); steps.appendChild(s2); steps.appendChild(s3); d.appendChild(steps);
+
+  const cw=el('div','canvas-wrap');
+  cw.innerHTML='<div class="grid-frame" style="position:absolute;inset:0;width:auto;height:auto">'+mizigeSVG()+'</div>';
+  const hint=el('div','hw-guide'); hint.id='hintChar';
+  const fg=el('div','hint-char zh'); fg.textContent=ch.c;
+  const hwOut=el('div',''); hwOut.style.cssText='position:absolute;inset:0;display:grid;place-items:center';
+  hint.appendChild(fg); hint.appendChild(hwOut);
+  const canvas=el('canvas'); canvas.id='writeCanvas'; canvas.width=220; canvas.height=220;
+  cw.appendChild(hint); cw.appendChild(canvas);
+  const cwWrap=el('div',''); cwWrap.style.marginTop='10px'; cwWrap.appendChild(cw); d.appendChild(cwWrap);
+  setupCanvas(canvas);
+  HW.ensure(function(ok){ if(ok){ try{ HW.create(hwOut, ch.c, {width:220,height:220,padding:14,showOutline:false,showCharacter:true,strokeColor:'rgba(126,34,206,0.22)'}); fg.style.display='none'; }catch(e){} } });
+
+  const cbtns=el('div','toolbar'); cbtns.style.justifyContent='center';
+  const bClear=el('button','btn btn-ghost btn-sm','🧹 Xóa');
+  const bHint=el('button','btn btn-ghost btn-sm','💡 Gợi ý');
+  const bSpeak=el('button','spk','🔊 Phát âm');
+  const showHint=(on)=>{ hint.style.display=on?'block':'none'; };
+  bClear.onclick=()=>clearCanvas(canvas);
+  bHint.onclick=()=>showHint(!(hint.style.display==='block'));
+  bSpeak.onclick=()=>TTS.speak(ch.c);
+  cbtns.appendChild(bSpeak); cbtns.appendChild(bClear); cbtns.appendChild(bHint);
+  d.appendChild(cbtns);
+
+  s1.onclick=()=>{ replayStroke(ch,gifHost); showHint(false); };
+  s2.onclick=()=>{ showHint(true); clearCanvas(canvas); };
+  s3.onclick=()=>{ showHint(false); clearCanvas(canvas); };
+
+  d.appendChild(el('div','divider'));
+  d.appendChild(el('b','','Tự đánh giá:'));
+  const as=el('div','assess');
+  const defs=[['remembered','✅ Đã nhớ','btn-primary'],['practice','🔁 Cần luyện thêm','btn-ghost'],['notyet','粒 Chưa nhớ','btn-ghost']];
+  defs.forEach(([k,lbl,cls])=>{ const b=el('button','btn '+cls+' a btn-sm',lbl);
+    if(STATE.charStatus[ch.c]===k){ b.style.outline='3px solid var(--gold)'; }
+    b.onclick=()=>{ STATE.charStatus[ch.c]=k; save(); refreshHzMarks(); updateProgress(); toast('Đã lưu đánh giá cho “'+ch.c+'”'); renderHanziDetail(); };
+    as.appendChild(b); });
+  d.appendChild(as);
+}
+function mizigeSVG(){
+  return '<svg class="mizige" viewBox="0 0 100 100" preserveAspectRatio="none">'+
+    '<rect x="1" y="1" width="98" height="98" fill="none" stroke="#7e22ce" stroke-width="1.2"/>'+
+    '<line x1="50" y1="1" x2="50" y2="99" stroke="#9333ea" stroke-width=".7" stroke-dasharray="3 3"/>'+
+    '<line x1="1" y1="50" x2="99" y2="50" stroke="#9333ea" stroke-width=".7" stroke-dasharray="3 3"/>'+
+    '<line x1="1" y1="1" x2="99" y2="99" stroke="#e9d5ff" stroke-width=".6" stroke-dasharray="2 3"/>'+
+    '<line x1="99" y1="1" x2="1" y2="99" stroke="#e9d5ff" stroke-width=".6" stroke-dasharray="2 3"/></svg>';
+}
+
+window.HANZI_DATA = window.HANZI_DATA || {};
+const HW = {
+  loaded:false, loading:false, failed:false, speed:1, _cbs:[],
+  CDN_LIB:'https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js',
+  ensure(cb){
+    if(this.loaded){ cb&&cb(true); return; }
+    if(this.failed){ cb&&cb(false); return; }
+    if(cb) this._cbs.push(cb);
+    if(this.loading) return;
+    this.loading=true;
+    if(window.HanziWriter){ this._done(); return; }
+    const s=document.createElement('script'); s.src=this.CDN_LIB; s.async=true;
+    s.onload=()=>this._done();
+    s.onerror=()=>{ this.loading=false; this.failed=true; this._flush(false); };
+    (document.head||document.body).appendChild(s);
+  },
+  _done(){ this.loaded=!!window.HanziWriter; this.loading=false; this.failed=!this.loaded; this._flush(this.loaded); },
+  _flush(ok){ const cbs=this._cbs.splice(0); cbs.forEach(c=>{try{c(ok);}catch(e){}}); },
+  hasLocal(ch){ return !!window.HANZI_DATA[ch]; },
+  create(target, ch, opts){
+    const base={ width:210, height:210, padding:6, showOutline:true,
+      strokeColor:'#7e22ce', radicalColor:'#c026d3', outlineColor:'#f3e8ff',
+      strokeAnimationSpeed:this.speed, delayBetweenStrokes:280 };
+    const o=Object.assign(base, opts||{});
+    if(window.HANZI_DATA[ch]) o.charDataLoader=(c,done)=>done(window.HANZI_DATA[c]);
+    return window.HanziWriter.create(target, ch, o);
+  }
+};
+function mizigeBg(){
+  const d=el('div',''); d.style.cssText='position:absolute;inset:0;pointer-events:none';
+  d.innerHTML=mizigeSVG(); const svg=d.querySelector('svg'); if(svg){svg.style.width='100%';svg.style.height='100%';} return d;
+}
+function renderGif(ch, host, replay){
+  host.innerHTML='';
+  if(ch.gif){
+    const img=new Image();
+    img.style.cssText='width:220px;height:220px;margin:auto;display:block;border:2px solid var(--brand);border-radius:8px';
+    host.appendChild(el('div','gifbox','⏳ Đang tải…'));
+    img.onload=()=>{ host.innerHTML=''; host.appendChild(img); };
+    img.onerror=()=>{ host.innerHTML='<div class="gifbox">⚠️ Không hiển thị được GIF.</div>'; };
+    img.src = ch.gif + (replay?('#'+Date.now()):''); return;
+  }
+  const box=el('div','hw-anim'); const grid=mizigeBg(); const target=el('div','');
+  target.style.cssText='position:relative;z-index:1'; box.appendChild(grid); box.appendChild(target);
+  host.appendChild(box);
+  const status=el('div','hw-status', HW.hasLocal(ch.c)?'⏳ Đang dựng nét…':'⏳ Đang tải nét chữ…');
+  host.appendChild(status);
+  HW.ensure(function(ok){
+    if(!ok){
+      host.innerHTML='<div class="gifbox">🌐 <b>Cần kết nối mạng để tải nét chữ</b></div>';
+      return;
+    }
+    try{
+      const w=HW.create(target, ch.c, {
+        onLoadCharDataError:function(){ host.innerHTML='<div class="gifbox">⚠️ Không tải được dữ liệu nét cho “'+ch.c+'”.</div>'; }
+      });
+      status.remove();
+      host._writer=w;
+      w.animateCharacter();
+    }catch(e){ status.textContent='⚠️ '+e.message; }
+  });
+}
+function replayStroke(ch, host){
+  if(host && host._writer){ try{ host._writer.animateCharacter(); return; }catch(e){} }
+  renderGif(ch, host, true);
+}
+function setupCanvas(canvas){
+  const ctx=canvas.getContext('2d');
+  ctx.lineWidth=9; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#2e1065';
+  let drawing=false;
+  const pos=(e)=>{ const r=canvas.getBoundingClientRect(); const t=e.touches?e.touches[0]:e;
+    return {x:(t.clientX-r.left)*(canvas.width/r.width), y:(t.clientY-r.top)*(canvas.height/r.height)}; };
+  const start=(e)=>{ e.preventDefault(); drawing=true; const p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); };
+  const move=(e)=>{ if(!drawing)return; e.preventDefault(); const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); };
+  const end=()=>{ drawing=false; };
+  canvas.addEventListener('mousedown',start); canvas.addEventListener('mousemove',move); window.addEventListener('mouseup',end);
+  canvas.addEventListener('touchstart',start,{passive:false}); canvas.addEventListener('touchmove',move,{passive:false}); canvas.addEventListener('touchend',end);
+}
+function clearCanvas(canvas){ const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height); }
+
+/* ---------- PHẦN 4: FLASHCARDS ---------- */
+let flashIdx=0, flashOrder=LESSON.words.map((_,i)=>i), flashRandom=false, flashStartBack=false;
+function buildFlash(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 4','Flashcards','Lật thẻ ghi nhớ từ vựng. Đổi chế độ để tự kiểm tra Hán tự hoặc nghĩa tiếng Việt.'));
+  flashIdx=0; flashOrder=LESSON.words.map((_,i)=>i);
+
+  const modeBar=el('div','toolbar'); modeBar.style.justifyContent='center';
+  modeBar.appendChild(el('small','','Mặt bắt đầu:'));
+  const seg=el('div','speed-seg');
+  const mkSeg=(lbl,val)=>{ const b=el('button',flashStartBack===val?'on':'',lbl);
+    b.onclick=()=>{ flashStartBack=val; seg.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); showFlash(); }; return b; };
+  seg.appendChild(mkSeg('🀄 Hán tự', false));
+  seg.appendChild(mkSeg('💭 Nghĩa (nhớ lại)', true));
+  modeBar.appendChild(seg); c.appendChild(modeBar);
+
+  const stage=el('div','flash-stage');
+  const flash=el('div','flash'); flash.id='flashCard';
+  flash.innerHTML='<div class="face front"></div><div class="face back"></div>';
+  flash.onclick=(e)=>{ if(e.target.closest('.spk')) return; flash.classList.toggle('flip'); };
+  stage.appendChild(flash); c.appendChild(stage);
+
+  const prog=el('div','progtxt'); prog.id='flashProg'; prog.style.textAlign='center'; prog.style.color='var(--ink-soft)'; prog.style.margin='10px 0';
+  c.appendChild(prog);
+
+  const bar=el('div','toolbar'); bar.style.justifyContent='center';
+  const prev=el('button','btn btn-ghost btn-sm','← Trước'), next=el('button','btn btn-ghost btn-sm','Tiếp →');
+  const shuf=el('button','btn btn-ghost btn-sm','🔀 Xáo trộn');
+  const rnd=el('button','btn btn-ghost btn-sm','🎲 Ngẫu nhiên: TẮT');
+  prev.onclick=()=>{ flashIdx=(flashIdx-1+flashOrder.length)%flashOrder.length; showFlash(); };
+  next.onclick=()=>{ if(flashRandom){ flashIdx=Math.floor(Math.random()*flashOrder.length);} else flashIdx=(flashIdx+1)%flashOrder.length; showFlash(); };
+  shuf.onclick=()=>{ flashOrder=shuffle(flashOrder); flashIdx=0; showFlash(); toast('Đã xáo trộn thẻ'); };
+  rnd.onclick=()=>{ flashRandom=!flashRandom; rnd.textContent='🎲 Ngẫu nhiên: '+(flashRandom?'BẬT':'TẮT'); };
+  [prev,next,shuf,rnd].forEach(b=>bar.appendChild(b)); c.appendChild(bar);
+
+  const mk=el('div','toolbar'); mk.style.justifyContent='center';
+  const rem=el('button','btn btn-primary btn-sm','✅ Đã nhớ'), rev=el('button','btn btn-ghost btn-sm','🔁 Cần ôn lại');
+  rem.onclick=()=>{ const w=LESSON.words[flashOrder[flashIdx]]; STATE.learnedWords[w.id]=true; delete STATE.reviewWords[w.id]; save(); updateProgress(); toast('“'+w.han+'” → Đã nhớ'); showFlash(); };
+  rev.onclick=()=>{ const w=LESSON.words[flashOrder[flashIdx]]; STATE.reviewWords[w.id]=true; delete STATE.learnedWords[w.id]; save(); updateProgress(); toast('“'+w.han+'” → Cần ôn lại'); showFlash(); };
+  mk.appendChild(rem); mk.appendChild(rev); c.appendChild(mk);
+
+  c.appendChild(navFooter('flash'));
+  showFlash();
+}
+function showFlash(){
+  const w=LESSON.words[flashOrder[flashIdx]];
+  const flash=document.getElementById('flashCard'); if(!flash) return;
+  flash.classList.remove('flip');
+  const status = STATE.learnedWords[w.id]?'<span class="tag" style="background:var(--ok-soft);color:var(--ok)">✅ Đã nhớ</span>':(STATE.reviewWords[w.id]?'<span class="tag" style="background:var(--gold-soft);color:var(--gold)">🔁 Cần ôn</span>':'');
+  const front=flash.querySelector('.front'), back=flash.querySelector('.back');
+  const illus='<div style="font-size:38px;line-height:1">'+(WORD_IMG[w.id]||'🀄')+'</div>';
+  if(!flashStartBack){
+    front.innerHTML='<div class="big zh">'+w.han+'</div><div style="color:var(--muted);font-size:.9em">Chạm để lật thẻ</div>'+status;
+    back.innerHTML='<div class="pinyin" style="font-size:1.3em">'+w.py+'</div>'+
+      '<div style="font-weight:700">🇻🇳 '+w.vi+'</div><div style="color:var(--ink-soft)">🇬🇧 '+w.en+'</div>'+
+      '<div class="ex zh" style="margin-top:6px;font-size:1.02em">'+w.ex.han+'</div><div class="py" style="font-size:.85em">'+w.ex.py+'</div>';
+    back.appendChild(spkBtn(w.han,'Nghe từ'));
+  }else{
+    front.innerHTML=illus+'<div style="color:var(--brand);font-weight:800">💭 Nhớ lại chữ Hán</div>'+
+      '<div style="font-weight:700;font-size:1.15em;margin-top:4px">🇻🇳 '+w.vi+'</div>'+
+      '<div style="color:var(--ink-soft)">🇬🇧 '+w.en+'</div>'+
+      '<div style="margin-top:6px;font-size:.85em;color:var(--muted)">Ví dụ: '+w.ex.vi+'</div>'+
+      '<div style="color:var(--muted);margin-top:6px;font-size:.85em">Chạm để xem đáp án</div>'+status;
+    back.innerHTML='<div class="big zh">'+w.han+'</div>'+
+      '<div class="pinyin" style="font-size:1.2em">'+w.py+'</div>'+
+      '<div class="ex zh" style="margin-top:6px;font-size:1.02em">'+w.ex.han+'</div><div class="py" style="font-size:.85em">'+w.ex.py+'</div>';
+    back.appendChild(spkBtn(w.han,'Nghe từ'));
+  }
+  document.getElementById('flashProg').textContent='Thẻ '+(flashIdx+1)+' / '+flashOrder.length;
+}
+
+/* ---------- PHẦN 5: LUYỆN TỪ VỰNG ---------- */
+function buildVocabPractice(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 5','Luyện tập từ vựng','Các dạng bài tập tương tác giúp ghi nhớ 27 từ mới HSK 3.'));
+  const sc=el('div','score-line'); sc.innerHTML='★ Điểm số được tự động cộng khi bạn trả lời đúng.'; c.appendChild(sc);
+  const W=LESSON.words;
+
+  // 1) Nối từ với nghĩa tiếng Việt
+  let card=el('div','card'); card.innerHTML='<h3>1 · Nối Hán tự với nghĩa tiếng Việt</h3>';
+  makeMatch(card,{key:'vp-mean', pairs:W.slice(0,6).map(w=>({l:w.han,r:w.vi}))}); c.appendChild(card);
+
+  // 2) Nối chữ Hán với Pinyin
+  card=el('div','card'); card.innerHTML='<h3>2 · Nối Hán tự với Pinyin</h3>';
+  makeMatch(card,{key:'vp-py', pairs:W.slice(6,12).map(w=>({l:w.han,r:w.py}))}); c.appendChild(card);
+
+  // 3) Trắc nghiệm nghĩa từ (4 câu)
+  card=el('div','card'); card.innerHTML='<h3>3 · Trắc nghiệm: Chọn nghĩa đúng</h3>';
+  [W[0],W[8],W[14],W[22]].forEach((w,i)=>{
+    const distract=shuffle(W.filter(x=>x.id!==w.id)).slice(0,3).map(x=>x.vi);
+    const opts=shuffle([w.vi,...distract]);
+    makeMCQ(card,{key:'vp-mcq'+i, q:'Từ', qzh:w.han+' ('+w.py+') có nghĩa là:', options:opts, correct:opts.indexOf(w.vi), explain:'<span class="zh">'+w.han+'</span> = '+w.vi+'.'});
+  });
+  c.appendChild(card);
+
+  // 4) Điền pinyin
+  card=el('div','card'); card.innerHTML='<h3>4 · Điền pinyin (có dấu thanh)</h3>';
+  [W[3],W[12],W[20]].forEach((w,i)=>{
+    makeFill(card,{key:'vp-fill'+i, q:'Viết pinyin của:', qzh:w.han, accept:[w.py, w.py.replace(/\s/g,'')], explain:'<span class="zh">'+w.han+'</span> = '+w.py, placeholder:'vd: '+w.py.replace(/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/g,'')});
+  });
+  c.appendChild(card);
+
+  // 5) Hoàn thành câu (chọn từ phù hợp)
+  card=el('div','card'); card.innerHTML='<h3>5 · Điền từ vào ngữ cảnh</h3>';
+  makeMCQ(card,{key:'vp-sent1', q:'我还___是杨同乐呢，他们长得太像了。', options:['以为','应该','发现','好像'], correct:0, explain:'以为 = cứ tưởng (suy nghĩ ban đầu không đúng).' });
+  makeMCQ(card,{key:'vp-sent2', q:'我的行李箱在机场___了，里面有很多重要的东西。', options:['丢','站','带','接'], correct:0, explain:'行李箱丢了 = thất lạc / mất va-li.' });
+  makeMCQ(card,{key:'vp-sent3', q:'别___，我们去服务台问问吧。', options:['着急','重要','年轻','合适'], correct:0, explain:'别着急 = đừng lo lắng.' });
+  c.appendChild(card);
+
+  // 6) Memory game (Hán tự ↔ Pinyin)
+  card=el('div','card'); card.innerHTML='<h3>6 · Memory Game — Ghép cặp Hán tự & Pinyin</h3>';
+  buildMemory(card, shuffle(W).slice(0,6)); c.appendChild(card);
+
+  // 7) Trò chơi tính giờ (Timed Game 30s)
+  card=el('div','card'); card.innerHTML='<h3>7 · Trò chơi phản xạ ⏱ — Chọn nghĩa nhanh trong 30 giây</h3>';
+  buildTimedGame(card); c.appendChild(card);
+
+  c.appendChild(navFooter('vpractice'));
+}
+
+function buildMemory(parent, words){
+  const host=el('div',''); parent.appendChild(host);
+  const render=()=>{
+    host.innerHTML='';
+    const cards=[]; words.forEach(w=>{ cards.push({id:w.id,txt:w.han,zh:true}); cards.push({id:w.id,txt:w.py,zh:false}); });
+    const deck=shuffle(cards);
+    const grid=el('div','mem-grid'); let open=[], matched=0, lock=false;
+    deck.forEach((cd)=>{
+      const cell=el('button','mem-cell'+(cd.zh?' zh':''),cd.txt);
+      cell.dataset.id=cd.id;
+      cell.onclick=()=>{ if(lock||cell.classList.contains('matched')||cell.classList.contains('open'))return;
+        cell.classList.add('open'); open.push(cell);
+        if(open.length===2){ lock=true;
+          if(open[0].dataset.id===open[1].dataset.id){ open.forEach(x=>{x.classList.remove('open');x.classList.add('matched');}); matched++; open=[]; lock=false;
+            if(matched===words.length){ award('vp-memory',1); toast('🎉 Hoàn thành Memory Game!'); } }
+          else{ setTimeout(()=>{ open.forEach(x=>x.classList.remove('open')); open=[]; lock=false; },800); }
+        } };
+      grid.appendChild(cell);
+    });
+    host.appendChild(grid);
+  };
+  render();
+  const b=retryBtn('Chơi lại', render); b.style.marginTop='10px'; parent.appendChild(b);
+}
+
+function buildTimedGame(parent){
+  const host=el('div',''); parent.appendChild(host);
+  const play=()=>{
+    host.innerHTML='';
+    const info=el('div','toolbar'); info.innerHTML='<span id="tgTime" style="font-weight:800;color:var(--brand)">⏱ 30s</span> <span id="tgScore" style="font-weight:800">Đúng: 0</span>';
+    host.appendChild(info);
+    const qbox=el('div',''); host.appendChild(qbox);
+    let time=30, correct=0, running=true, pool=shuffle(LESSON.words.slice());
+    const timer=setInterval(()=>{ time--; const t=document.getElementById('tgTime'); if(t)t.textContent='⏱ '+time+'s'; if(time<=0){ end(); } },1000);
+    const nextQ=()=>{
+      if(!running)return;
+      const w=pool[Math.floor(Math.random()*pool.length)];
+      const opts=shuffle([w.vi,...shuffle(LESSON.words.filter(x=>x.id!==w.id)).slice(0,3).map(x=>x.vi)]);
+      qbox.innerHTML='';
+      const q=el('div','q'); q.innerHTML='Nghĩa của <span class="zh" style="font-size:1.3em">'+w.han+'</span> ('+w.py+')?';
+      qbox.appendChild(q); qbox.appendChild(spkBtn(w.han,'Nghe'));
+      const o=el('div','opts'); o.style.marginTop='8px';
+      opts.forEach(op=>{ const b=el('button','opt',op); b.onclick=()=>{ if(!running)return; if(op===w.vi){ correct++; document.getElementById('tgScore').textContent='Đúng: '+correct; } else { b.classList.add('wrong'); } nextQ(); }; o.appendChild(b); });
+      qbox.appendChild(o);
+    };
+    const end=()=>{ running=false; clearInterval(timer); qbox.innerHTML='<div class="feedback show ok">⏱ Hết giờ! Bạn trả lời đúng <b>'+correct+'</b> câu.</div>';
+      award('vp-timed', correct>0?1:0); if(correct>=5) toast('Tuyệt vời! '+correct+' câu đúng 🎉'); };
+    nextQ();
+  };
+  play();
+  const b=retryBtn('Chơi lại', play); b.style.marginTop='10px'; parent.appendChild(b);
+}
+
+/* ---------- PHẦN 6: NGỮ PHÁP ---------- */
+function buildGrammar(c){
+  c.innerHTML='';
+  const G=LESSON.grammar;
+  c.appendChild(secHead('Phần 6','Ngữ pháp trọng tâm',G.point));
+  c.appendChild(el('div','card', '<p>'+G.intro+'</p>'));
+
+  G.blocks.forEach(b=>{
+    const card=el('div','card');
+    card.appendChild(el('h3','',b.h));
+    card.appendChild(el('p','',b.body));
+    const tbl=el('table',''); tbl.style.cssText='width:100%;border-collapse:collapse;margin:10px 0';
+    b.formula.forEach(row=>{ const tr=el('tr','');
+      tr.innerHTML='<td style="padding:8px;border:1px solid var(--line);font-weight:700;background:var(--brand-soft)">'+row[0]+'</td><td style="padding:8px;border:1px solid var(--line)">'+row[1]+'</td>';
+      tbl.appendChild(tr); });
+    card.appendChild(tbl);
+    b.ex.forEach(e=>{ const ex=el('div','ex'); ex.style.marginBottom='6px';
+      ex.innerHTML='<span class="zh" style="font-size:1.15em">'+e.han+'</span> <span class="py">'+e.py+'</span><br><small style="color:var(--ink-soft)">'+e.vi+'</small>';
+      ex.appendChild(spkBtn(e.han)); card.appendChild(ex); });
+    c.appendChild(card);
+  });
+
+  // Bài tập luyện tập ngữ pháp
+  const ex=el('div','card'); ex.innerHTML='<h3>Bài tập củng cố ngữ pháp</h3>';
+  ex.appendChild(el('p','<b>a) Phân biệt 看上去 / 看起来</b>'));
+  makeMCQ(ex,{key:'gr1', q:'Nói về diện mạo gầy hơn Đồng Lạc:', options:['他看起来比同乐瘦一点儿。','他看比同乐瘦一点儿。','他看同乐瘦一点儿。','他看起来瘦比同乐。'], correct:0, explain:'Cấu trúc: Chủ ngữ + 看起来 + Cụm so sánh/tính từ.'});
+
+  ex.appendChild(el('p','<b>b) Đại từ nghi vấn dùng trần thuật</b>'));
+  makeMCQ(ex,{key:'gr2', q:'Câu nào biểu thị nơi chốn không xác định (ở đâu đó)?', options:['我好像在哪儿看到过这个箱子。','这个箱子在哪儿？','你在哪儿买的箱子？','你去哪儿？'], correct:0, explain:'“在哪儿看到过” = hình như thấy ở đâu đó (không phải câu hỏi).'});
+
+  ex.appendChild(el('p','<b>c) Định ngữ nhiều tầng (多重定语)</b>'));
+  makeArrange(ex,{key:'gr3', q:'Sắp xếp cụm định ngữ miêu tả thanh niên:', tokens:['穿着黑衣服的','短头发的','年轻人'], answer:['穿着黑衣服的','短头发的','年轻人'], explain:'Thứ tự: Trạng thái mặc + Đặc điểm tóc + 年轻人.'});
+
+  c.appendChild(ex);
+  c.appendChild(navFooter('grammar'));
+}
+
+/* ---------- PHẦN 7: BÀI ĐỌC ---------- */
+let readShowPy=true, readShowVi=true;
+function buildReading(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 7','Bài đọc (课文)','4 văn bản bài học. Bật/tắt pinyin & bản dịch, luyện nghe toàn bộ hoặc từng câu.'));
+  const bar=el('div','toolbar');
+  const swPy=switchEl('Pinyin', readShowPy, v=>{ readShowPy=v; document.querySelectorAll('.reading .py').forEach(e=>e.classList.toggle('hidden',!v)); });
+  const swVi=switchEl('Bản dịch', readShowVi, v=>{ readShowVi=v; document.querySelectorAll('.reading .vi').forEach(e=>e.classList.toggle('hidden',!v)); });
+  bar.appendChild(swPy); bar.appendChild(swVi);
+  bar.appendChild(speedControl());
+  c.appendChild(bar);
+
+  const ctl=el('div','toolbar');
+  const bAll=el('button','btn btn-primary btn-sm','▶ Nghe toàn bài');
+  const bPause=el('button','btn btn-ghost btn-sm','⏸ Tạm dừng');
+  const bResume=el('button','btn btn-ghost btn-sm','▶ Tiếp tục');
+  const bStop=el('button','btn btn-ghost btn-sm','⏹ Dừng');
+  bAll.onclick=()=>playAllReading();
+  bPause.onclick=()=>window.speechSynthesis.pause();
+  bResume.onclick=()=>window.speechSynthesis.resume();
+  bStop.onclick=()=>{ readStop=true; TTS.stop(); clearReadHighlight(); };
+  [bAll,bPause,bResume,bStop].forEach(b=>ctl.appendChild(b)); c.appendChild(ctl);
+
+  let li=0; window._readLines=[];
+  LESSON.texts.forEach(t=>{
+    const card=el('div','card reading');
+    card.appendChild(el('div','','<b>'+t.title+'</b>'));
+    card.appendChild(el('p','','<small style="color:var(--ink-soft)">'+t.context+'</small>'));
+    card.appendChild(el('div','divider'));
+    t.lines.forEach(ln=>{
+      const line=el('div','line'); line.dataset.li=li; window._readLines.push(ln.han);
+      line.innerHTML='<span class="spk-name zh">'+ln.sp+'</span> '+
+        '<span class="han zh">'+ln.han+'</span> '+
+        '<span class="py'+(readShowPy?'':' hidden')+'">'+ln.py+'</span><br>'+
+        '<span class="vi'+(readShowVi?'':' hidden')+'">'+ln.vi+'</span>';
+      line.onclick=()=>{ clearReadHighlight(); line.classList.add('speaking'); TTS.speak(ln.han,{onend:()=>line.classList.remove('speaking')}); };
+      card.appendChild(line); li++;
+    });
+    c.appendChild(card);
+  });
+
+  const tt=el('div','card');
+  tt.innerHTML='<h3>🗣 Luyện uốn lưỡi (Tongue Twisters)</h3>';
+  LESSON.tongue.forEach(t=>{ const d=el('div','ex'); d.style.marginBottom='6px';
+    d.innerHTML='<span class="zh" style="font-size:1.2em">'+t.han+'</span> <span class="py">'+t.py+'</span><br><small style="color:var(--ink-soft)">'+t.vi+'</small>';
+    d.appendChild(spkBtn(t.han)); tt.appendChild(d); });
+  c.appendChild(tt);
+
+  c.appendChild(navFooter('reading'));
+}
+
+let readStop=false;
+function clearReadHighlight(){ document.querySelectorAll('.reading .line.speaking').forEach(e=>e.classList.remove('speaking')); }
+function playAllReading(){
+  readStop=false; const lines=window._readLines||[];
+  const go=(i)=>{ if(readStop||i>=lines.length){ clearReadHighlight(); return; }
+    clearReadHighlight();
+    const lineEl=document.querySelector('.reading .line[data-li="'+i+'"]');
+    if(lineEl){ lineEl.classList.add('speaking'); lineEl.scrollIntoView({block:'center',behavior:'smooth'}); }
+    TTS.speak(lines[i],{onend:()=>go(i+1)});
+  };
+  go(0);
+}
+function switchEl(label, checked, onchange){
+  const w=el('label','switch'); const inp=el('input'); inp.type='checkbox'; inp.checked=checked;
+  inp.onchange=()=>onchange(inp.checked); w.appendChild(inp); w.appendChild(el('span','',label)); return w;
+}
+
+/* ---------- PHẦN 8: ĐỌC HIỂU ---------- */
+function buildComprehension(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 8','Luyện đọc hiểu','Kiểm tra khả năng hiểu chi tiết các bài đọc 1, 2, 3 và nhật ký của Lý Văn.'));
+  const card=el('div','card');
+
+  card.appendChild(el('p','<b>Đúng/Sai (Dựa trên Khóa văn 1 & 2)</b>'));
+  makeMCQ(card,{key:'cp-tf1', q:'1. 刘明以为李文是杨同乐，因为他们长得有点儿像。(Lưu Minh tưởng Lý Văn là Dương Đồng Lạc vì trông họ hơi giống nhau.)', options:['Đúng','Sai'], correct:0, explain:'Chính xác, Lưu Minh nói: 我还以为是同乐呢，他们看上去有点儿像。'});
+  makeMCQ(card,{key:'cp-tf2', q:'2. 白家月的行李箱是红色的。(Va-li của Gia Nguyệt màu đỏ.)', options:['Đúng','Sai'], correct:1, explain:'Sai! Chiếc va-li màu đen: 一个黑色的箱子。'});
+
+  card.appendChild(el('div','divider'));
+  card.appendChild(el('p','<b>Trắc nghiệm hiểu chi tiết</b>'));
+  makeMCQ(card,{key:'cp-mc1', q:'李文的身高和身材怎么样？(Lý Văn cao và dáng người thế nào?)', options:['身高一米八，比同乐瘦','身高一米七，比同乐胖','身高一米八，比同乐胖','身高一米六，比同乐瘦'], correct:0, explain:'Vương Nhất Tuyết nói cao 1m8 và Lưu Minh nhận xét gầy hơn Đồng Lạc.'});
+  makeMCQ(card,{key:'cp-mc2', q:'白家月发现行李箱不见了以后，李文带她去哪儿？', options:['服务台','卫生间','饭店','超市'], correct:0, explain:'Lý Văn dẫn cô ấy đến quầy dịch vụ (服务台) hỏi tìm hành lý.'});
+  makeMCQ(card,{key:'cp-mc3', q:'走出机场的时候，他们看见了谁？', options:['王老师的姐姐 (一雪姐)','杨同乐','李文的妈妈','警察'], correct:0, explain:'Họ gặp chị gái của cô giáo Vương (Vương Nhất Tuyết).' });
+
+  card.appendChild(el('div','divider'));
+  card.appendChild(el('p','<b>Đọc hiểu Nhật ký Lý Văn (Bài đọc 4)</b>'));
+  makeMCQ(card,{key:'cp-d1', q:'李文为什么觉得路上十几 processing 的时间过得很快？', options:['因为跟家月坐在一起聊天','因为他在飞机上睡觉','因为他在看电影','因为路程很短'], correct:0, explain:'Nhật ký viết: 跟家月坐在一起，我觉得时间过得很快。'});
+  makeMCQ(card,{key:'cp-d2', q:'王老师的姐姐看起来怎么样？', options:['比照片上年轻','比照片上老','跟照片上一模一样','很严厉'], correct:0, explain:'Nhật ký viết: 她看起来比照片上年轻。'});
+
+  c.appendChild(card);
+  c.appendChild(navFooter('comp'));
+}
+
+/* ---------- PHẦN 9: LUYỆN NGHE ---------- */
+function buildListening(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 9','Luyện nghe','Nghe âm thanh phát từ giọng đọc tự nhiên rồi chọn/điền đáp án đúng.'));
+  c.appendChild(el('div','toolbar')).appendChild(speedControl());
+
+  // 9.1 Nghe từ chọn nghĩa
+  let card=el('div','card'); card.innerHTML='<h3>1 · Nghe từ mới và chọn nghĩa tiếng Việt</h3>';
+  [LESSON.words[0],LESSON.words[8],LESSON.words[14]].forEach((w,i)=>{
+    const b=el('div','ex-block');
+    const play=el('button','btn btn-accent btn-sm','🔊 Nghe từ '+(i+1)); play.onclick=()=>TTS.speak(w.han); b.appendChild(play);
+    const opts=shuffle([w.vi,...shuffle(LESSON.words.filter(x=>x.id!==w.id)).slice(0,3).map(x=>x.vi)]);
+    makeMCQ(b,{key:'ls-word'+i, q:' Từ vừa nghe có nghĩa là:', options:opts, correct:opts.indexOf(w.vi), explain:'Đó là từ <span class="zh">'+w.han+'</span> ('+w.py+') = '+w.vi+'.'});
+    card.appendChild(b);
+  });
+  c.appendChild(card);
+
+  // 9.2 Nghe câu chọn tình huống
+  card=el('div','card'); card.innerHTML='<h3>2 · Nghe câu và chọn bối cảnh phù hợp</h3>';
+  let b=el('div','ex-block'); let p=el('button','btn btn-accent btn-sm','🔊 Nghe câu 1'); p.onclick=()=>TTS.speak('我的行李箱不见了，去服务台问问吧。'); b.appendChild(p);
+  makeMCQ(b,{key:'ls-sent1', q:' Người nói đang ở tình huống nào?', options:['Thất lạc hành lý ở sân bay','Đi mua đồ ở siêu thị','Đặt phòng khách sạn','Bắt xe taxi'], correct:0, explain:'Hành lý biến mất, đến quầy dịch vụ hỏi.'}); card.appendChild(b);
+
+  b=el('div','ex-block'); p=el('button','btn btn-accent btn-sm','🔊 Nghe câu 2'); p.onclick=()=>TTS.speak('那个穿着黑衣服的短头发的年轻人就是李文。'); b.appendChild(p);
+  makeMCQ(b,{key:'ls-sent2', q:' Câu vừa nghe miêu tả ai?', options:['Lý Văn (mặc áo đen tóc ngắn)','Gia Nguyệt','Đồng Lạc','Thầy giáo Vương'], correct:0, explain:'Miêu tả Lý Văn: mặc áo đen, tóc ngắn.'}); card.appendChild(b);
+  c.appendChild(card);
+
+  // 9.3 Nghe và điền Hán tự
+  card=el('div','card'); card.innerHTML='<h3>3 · Nghe và điền từ Hán tự</h3>';
+  [{a:'护照',hint:'giấy tờ đi máy bay'},{a:'服务台',hint:'quầy hỗ trợ'}].forEach((it,i)=>{
+    b=el('div','ex-block'); p=el('button','btn btn-accent btn-sm','🔊 Nghe từ'); p.onclick=()=>TTS.speak(it.a); b.appendChild(p);
+    makeFill(b,{key:'ls-fill'+i, q:' Viết lại từ vừa nghe ('+it.hint+'):', accept:[it.a], explain:'Đáp án đúng: <span class="zh">'+it.a+'</span>.'}); card.appendChild(b);
+  });
+  c.appendChild(card);
+
+  c.appendChild(navFooter('listen'));
+}
+
+/* ---------- PHẦN 10: LUYỆN VIẾT ---------- */
+function buildWriting(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 10','Luyện viết',"Sắp xếp câu, điền Hán tự và viết theo gợi ý — chủ đề khám bệnh và sức khỏe."));
+
+  // A) Sắp xếp từ/cụm từ thành câu (tách theo nhóm nghĩa)
+  let card=el('div','card'); card.innerHTML='<h3>A · Sắp xếp từ/cụm từ thành câu</h3>';
+  const arr=[{"t": ["今天", "我", "出院", "了"], "a": ["今天", "我", "出院", "了"], "e": "今天我出院了。 = Hôm nay tôi đã xuất viện."}, {"t": ["你", "得", "多休息"], "a": ["你", "得", "多休息"], "e": "你得多休息。 = Bạn phải nghỉ ngơi nhiều hơn."}, {"t": ["医生", "给我", "开了", "一些药"], "a": ["医生", "给我", "开了", "一些药"], "e": "医生给我开了一些药。 = Bác sĩ kê cho tôi một ít thuốc."}, {"t": ["这种运动", "你", "得坚持", "下去"], "a": ["这种运动", "你", "得坚持", "下去"], "e": "这种运动你得坚持下去。 = Môn vận động này bạn phải kiên trì tiếp."}, {"t": ["他", "感冒了", "还发烧"], "a": ["他", "感冒了", "还发烧"], "e": "他感冒了，还发烧。 = Anh ấy bị cảm, còn sốt nữa."}, {"t": ["多锻炼", "身体", "才健康"], "a": ["多锻炼", "身体", "才健康"], "e": "多锻炼身体才健康。 = Vận động nhiều cơ thể mới khỏe."}];
+  arr.forEach((x,i)=>makeArrange(card,{key:'wr-arr'+i, q:(i+1)+') Sắp xếp:', tokens:x.t, answer:x.a, explain:x.e}));
+  c.appendChild(card);
+
+  // B) Điền Hán tự hoàn thành câu
+  card=el('div','card'); card.innerHTML='<h3>B · Điền Hán tự hoàn thành câu</h3>';
+  const fills=[{"q": "今天我出___了。(xuất viện)", "accept": ["院"], "explain": "出院 = xuất viện."}, {"q": "你___多休息。(phải)", "accept": ["得"], "explain": "得 (děi) = phải, cần phải."}, {"q": "这种运动你得坚持___去。(tiếp)", "accept": ["下"], "explain": "下去 = (tiếp diễn) …tiếp."}];
+  fills.forEach((x,i)=>makeFill(card,{key:'wr-fill'+i, q:(arr.length+1+i)+') '+x.q, accept:x.accept, explain:x.explain}));
+  c.appendChild(card);
+
+  // C) Viết câu theo gợi ý (bài viết mở, có đáp án mẫu)
+  card=el('div','card'); card.innerHTML='<h3>C · Viết câu theo gợi ý</h3>'+
+    '<p style="color:var(--ink-soft);font-size:.9em">✍️ Đây là bài viết mở — hệ thống <b>không tự chấm</b>. Viết xong, nhấn “Xem đáp án mẫu” và tự đối chiếu theo checklist.</p>';
+  const prompts=[{"p": "Nói hôm nay bạn xuất viện.", "sample": "今天我出院了。", "chk": ["Có 出院"]}, {"p": "Dùng 下去 để khuyên kiên trì.", "sample": "这种运动你要坚持下去。", "chk": ["Có 下去"]}, {"p": "Khuyên ai đó nghỉ ngơi (dùng 得 děi).", "sample": "你得多休息。", "chk": ["Có 得", "Có 休息"]}];
+  const baseNum=arr.length+fills.length+1;
+  prompts.forEach((x,i)=>{
+    const b=el('div','ex-block'); b.appendChild(el('div','q',(baseNum+i)+') '+x.p));
+    const ta=el('textarea'); ta.className='input'; ta.style.width='100%'; ta.style.maxWidth='none'; ta.style.height='54px'; ta.placeholder='Nhập câu tiếng Trung của bạn…'; b.appendChild(ta);
+    const btn=el('button','btn btn-ghost btn-sm','👁 Xem đáp án mẫu'); b.appendChild(btn);
+    const ans=el('div','feedback');
+    btn.onclick=()=>{ ans.className='feedback show ok'; ans.innerHTML='Đáp án mẫu: <b class="zh" style="font-size:1.1em">'+x.sample+'</b> '+
+      '<button class="spk">🔊</button><br>Checklist: '+x.chk.map(k=>'☐ '+k).join(' · ');
+      ans.querySelector('.spk').onclick=()=>TTS.speak(x.sample); award('wr-open'+i,1,1); };
+    b.appendChild(ans); card.appendChild(b);
+  });
+  c.appendChild(card);
+  c.appendChild(navFooter('writing'));
+}
+
+/* ---------- PHẦN 11: LUYỆN NÓI ---------- */
+function buildSpeaking(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 11','Luyện nói (口语)','Luyện đọc nhắc lại, đóng vai hội thoại đón người ở sân bay và trả lời câu hỏi giao tiếp.'));
+  c.appendChild(el('div','toolbar')).appendChild(speedControl());
+
+  // A) Đọc theo (Shadowing)
+  let card=el('div','card'); card.innerHTML='<h3>A · Luyện phát âm (Shadowing)</h3>';
+  const shadow=[
+    ['我还以为是同乐呢。','Wǒ hái yǐwéi shì Tóngluè ne.','Tớ còn cứ tưởng là Đồng Lạc đấy.'],
+    ['他们看上去有点儿像。','Tāmen kàn shàngqù yǒudiǎnr xiàng.','Trông họ có vẻ hơi giống nhau.'],
+    ['我的行李箱丢了，怎么办？','Wǒ de xíngli xiāng diū le, zěnme bàn?','Va-li của tớ bị mất rồi, làm sao giờ?'],
+    ['别着急，去服务台问问吧。','Bié zháojí, qù fúwùtái wènwen ba.','Đừng lo, đến quầy dịch vụ hỏi xem sao.']
+  ];
+  shadow.forEach(([h,py,vi])=>{ const b=el('div','ex'); b.style.marginBottom='8px';
+    b.innerHTML='<span class="zh" style="font-size:1.2em">'+h+'</span> <span class="py">'+py+'</span><br><small style="color:var(--ink-soft)">'+vi+'</small><br>';
+    const slow=el('button','spk','🐢 Chậm'); slow.onclick=()=>TTS.speak(h,{rate:0.65});
+    const norm=el('button','spk','▶ Bình thường'); norm.onclick=()=>TTS.speak(h,{rate:0.9});
+    b.appendChild(slow); b.appendChild(norm); card.appendChild(b); });
+  c.appendChild(card);
+
+  // B) Đóng vai
+  card=el('div','card'); card.innerHTML='<h3>B · Đóng vai (Role-play: Thất lạc hành lý)</h3>';
+  const rp=[
+    {r:'A · 白家月',h:'我的行李箱好像丢了！'},
+    {r:'B · 李文',h:'你的行李箱是什么样的？'},
+    {r:'A · 白家月',h:'是一个黑色的箱子，上面有我的名字。'},
+    {r:'B · 李文',h:'别着急，我们去服务台问问吧。'}
+  ];
+  rp.forEach(x=>{ const b=el('div','ex'); b.style.marginBottom='6px';
+    b.innerHTML='<b style="color:var(--brand)">'+x.r+'</b>: <span class="zh" style="font-size:1.15em">'+x.h+'</span> ';
+    b.appendChild(spkBtn(x.h)); card.appendChild(b); });
+  c.appendChild(card);
+
+  // C) 15 câu hỏi tình huống
+  card=el('div','card'); card.innerHTML='<h3>C · 15 Tình huống phản xạ nói</h3><p style="color:var(--ink-soft)">Nói to câu trả lời của bạn, sau đó nhấn để đối chiếu mẫu.</p>';
+  const qs=[
+    ['1. Khi nhìn thấy ai đó rất giống bạn mình, bạn nói gì?','我还以为是你呢！'],
+    ['2. Khi nhận xét 2 người trông khá giống nhau?',' họ看上去有点儿像。'],
+    ['3. Hỏi ai đó chiều cao bao nhiêu?','你的身高是多少？ / 你多高？'],
+    ['4. Trả lời tớ cao 1m80?','我的身高有一米八。'],
+    ['5. Khi báo với bạn là tớ ra sân bay đón cậu?','我去机场接你。'],
+    ['6. Khi tìm không thấy hành lý của mình?','我的行李箱不见了 / 丢了。'],
+    ['7. Miêu tả chiếc va-li của bạn màu đen?','是一个黑色的箱子。'],
+    ['8. Khuyên bạn đừng quá lo lắng?','别着急！'],
+    ['9. Đề xuất cùng đến quầy dịch vụ hỏi?','我们去服务台问问吧。'],
+    ['10. Nói với bạn tớ hình như thấy ở đâu rồi?','我好像在哪儿 seen过。'],
+    ['11. Hỏi người thanh niên tóc ngắn mặc áo đen đằng kia là ai?','那个穿着黑衣服的短头发的年轻人是谁？'],
+    ['12. Nói rằng họ chắc sắp ra rồi?',' họ应该快出来了。'],
+    ['13. Đề xuất đứng ra giữa cho dễ tìm?','我们站到中间去吧。'],
+    ['14. Khen chị ấy trông trẻ hơn trên ảnh?','她看起来比照片上年轻。'],
+    ['15. Cảm ơn sự giúp đỡ của ai đó?','谢谢您的帮助！']
+  ];
+  qs.forEach((x,i)=>{ const b=el('div','ex-block'); b.style.borderBottom='1px solid var(--line)'; b.style.paddingBottom='8px';
+    b.appendChild(el('div','q',x[0]));
+    const btn=el('button','spk','👁 Câu trả lời mẫu');
+    const ans=el('span','',' ');
+    btn.onclick=()=>{ if(ans.dataset.on){ ans.innerHTML=' '; ans.dataset.on=''; btn.textContent='👁 Câu trả lời mẫu'; }
+      else{ ans.innerHTML=' → <b class="zh" style="font-size:1.1em">'+x[1]+'</b> '; ans.dataset.on='1'; btn.textContent='🙈 Ẩn';
+        const s=el('button','spk','🔊'); s.onclick=()=>TTS.speak(x[1]); ans.appendChild(s); } };
+    const row=el('div',''); row.appendChild(btn); row.appendChild(ans); b.appendChild(row); card.appendChild(b); });
+  c.appendChild(card);
+
+  c.appendChild(navFooter('speaking'));
+}
+
+/* ---------- PHẦN 12: CỦNG CỐ CUỐI BÀI ---------- */
+function buildReview(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 12','Củng cố kiến thức','Tổng kết kết quả học tập và tóm tắt toàn bộ trọng tâm Bài 1 - HSK 3 (3.0).'));
+
+  const wl=Object.keys(STATE.learnedWords).filter(k=>STATE.learnedWords[k]).length;
+  const rv=Object.keys(STATE.reviewWords).filter(k=>STATE.reviewWords[k]).length;
+  const cs=Object.keys(STATE.charStatus).length;
+  const needChars=LESSON.chars.filter(ch=>['practice','notyet'].includes(STATE.charStatus[ch.c])).map(ch=>ch.c);
+  const pct=STATE.maxScore?Math.round(STATE.score/STATE.maxScore*100):0;
+  const stats=el('div','card'); stats.innerHTML='<h3>📊 Kết quả học tập của bạn</h3>';
+  const sg=el('div','stat-grid');
+  [['Từ đã nhớ',wl+'/'+LESSON.words.length],['Từ cần ôn',rv],['Hán tự đã luyện',cs+'/'+LESSON.chars.length],['Tổng điểm','★ '+STATE.score],['Chính xác',pct+'%']]
+    .forEach(([l,n])=>{ const s=el('div','stat'); s.innerHTML='<div class="num">'+n+'</div><div class="lbl">'+l+'</div>'; sg.appendChild(s); });
+  stats.appendChild(sg);
+  if(needChars.length) stats.appendChild(el('p','','<br>🔁 <b>Hán tự cần ôn thêm:</b> <span class="zh" style="font-size:1.2em">'+needChars.join(' ')+'</span>'));
+  c.appendChild(stats);
+
+  const sum=el('div','card'); sum.innerHTML='<h3>📝 Tóm tắt kiến thức cốt lõi</h3>';
+  const box1=el('div','summary-box'); box1.innerHTML='<h4>27 Từ vựng trọng tâm</h4><div class="chips">'+LESSON.words.map(w=>'<span class="chip-word zh">'+w.han+' <small style="color:var(--muted)">'+w.py+'</small></span>').join('')+'</div>';
+  sum.appendChild(box1);
+  const box2=el('div','summary-box'); box2.innerHTML='<h4>Ngữ pháp chìa khóa</h4><ul class="clean">'+
+    '<li><b class="zh">看上去 / 看起来</b>: Miêu tả ấn tượng ngoại hình / trạng thái (trông có vẻ).</li>'+
+    '<li><b class="zh">哪儿、什么、谁、哪</b>: Đại từ nghi vấn dùng trong câu trần thuật (nơi nào đó, cái gì đó, ai đó).</li>'+
+    '<li><b>Định ngữ nhiều tầng (多重定语)</b>: [Trạng thái/Hành động] + [Đặc điểm] + 的 + Danh từ.</li>'+
+    '</ul>';
+  sum.appendChild(box2);
+  c.appendChild(sum);
+
+  c.appendChild(navFooter('review'));
+}
+
+/* ---------- PHẦN 13: QUIZ TỔNG HỢP ---------- */
+function buildQuiz(c){
+  c.innerHTML='';
+  c.appendChild(secHead('Phần 13','Quiz tổng hợp (16 câu)','Bài kiểm tra đánh giá toàn bộ từ vựng, ngữ pháp và đọc hiểu của Bài 1.'));
+  const host=el('div',''); c.appendChild(host);
+  renderQuiz(host);
+  c.appendChild(navFooter('quiz'));
+}
+
+function quizBank(){
+  return [
+    {t:'mc', q:'Từ nào có nghĩa “cứ tưởng; cho rằng (nghĩ sai)”? ', o:['以为','发现','应该','好像'], a:0, e:'以为 = nghĩ rằng (thực tế khác).' },
+    {t:'mc', q:'Từ nào có nghĩa “hộ chiếu”? ', o:['护照','机票','箱子','号码'], a:0, e:'护照 = hộ chiếu.' },
+    {t:'mc', q:'Nghĩa của từ “着急” là gì?', o:['sốt ruột; lo lắng','quan trọng','ngắn','trẻ'], a:0, e:'着急 = worried; anxious.' },
+    {t:'mc', q:'Điền từ thích hợp: “他们___有点儿像。”', o:['看上去','大概','终于','特别'], a:0, e:'看上去有点儿像 = trông có vẻ hơi giống nhau.' },
+    {t:'mc', q:'Đại từ nghi vấn nào dùng biểu thị “nơi nào đó” trong câu: 我好像在___看到过这个箱子。', o:['哪儿','什么','谁','怎么'], a:0, e:'在哪儿 = ở đâu đó.' },
+    {t:'mc', q:'Thứ tự đúng của cụm miêu tả: “Cậu thanh niên mặc áo đen tóc ngắn”', o:['那个穿着黑衣服的短头发的年轻人','那个短头发的穿着黑衣服的年轻人','那个年轻人穿着黑衣服短头发','穿着黑衣服年轻人短头发'], a:0, e:'Mẫu chuẩn: 那个 + 穿着...的 + 头发...的 + 年轻人.' },
+    {t:'mc', q:'Trong Bài đọc 1, Lý Văn cao bao nhiêu?', o:['一米八 (1m80)','一米七 (1m70)','一米六 (1m60)','一米九 (1m90)'], a:0, e:'身高有一米八。' },
+    {t:'mc', q:'Khi va-li bị thất lạc ở sân bay, ta nên đến đâu?', o:['服务台 (quầy dịch vụ)','洗手间','超市','饭店'], a:0, e:'去服务台问问。' },
+    {t:'mc', q:'Từ nào mang nghĩa “đón người”?', o:['接','站','带','丢'], a:0, e:'接 = meet/pick up.' },
+    {t:'mc', q:'Từ nào có nghĩa “va-li / cái hòm”? ', o:['箱子','行李','号码','照片'], a:0, e:'箱子 = case/box.' },
+    {t:'mc', q:'Trong Nhật ký Lý Văn, chị Nhất Tuyết trông thế nào so với trên ảnh?', o:['看起来比照片上年轻','看起来比照片上老','跟照片上一样','不好看'], a:0, e:'看起来比照片上年轻。' },
+    {t:'mc', q:'“头发” có nghĩa là gì?', o:['tóc','chiều cao','ảnh','bạn học'], a:0, e:'头发 = hair.' },
+    {t:'fill', q:'Viết pinyin của “行李” (không dấu hoặc có dấu):', a:['xíngli','xíng li'], e:'行李 = xíngli.' },
+    {t:'fill', q:'Viết Hán tự từ có nghĩa “quan trọng” (zhòngyào):', a:['重要'], e:'重要 = quan trọng.' },
+    {t:'arr', q:'Sắp xếp thành câu: Tớ ra sân bay đón họ.', tok:['我','去','机场','接','他们'], a:['我','去','机场','接','他们'], e:'我去机场接他们。' }
+  ];
+}
+
+let quizState=null;
+function renderQuiz(host){
+  host.innerHTML='';
+  const bank=shuffle(quizBank());
+  quizState={total:bank.length, answered:0, correct:0, done:false};
+  const wrap=el('div','');
+  bank.forEach((item,i)=>{
+    const card=el('div','card');
+    card.appendChild(el('div','q','<b>Câu '+(i+1)+'.</b> '+item.q));
+    if(item.t==='mc'){
+      const order=shuffle(item.o.map((o,idx)=>({o,idx})));
+      const opts=el('div','opts'); let ans=false;
+      order.forEach(({o,idx})=>{ const b=el('button','opt',zhSpan(o));
+        b.onclick=()=>{ if(ans||quizState.done)return; ans=true; opts.querySelectorAll('.opt').forEach(x=>x.classList.add('disabled'));
+          if(idx===item.a){ b.classList.add('correct'); quizState.correct++; } else { b.classList.add('wrong'); opts.querySelectorAll('.opt').forEach(x=>{ if(x.textContent===item.o[item.a]) x.classList.add('correct'); }); }
+          card.dataset.exp=item.e; quizState.answered++; };
+        opts.appendChild(b); });
+      card.appendChild(opts);
+    } else if(item.t==='fill'){
+      const row=el('div',''); row.style.display='flex'; row.style.gap='8px';
+      const inp=el('input','input'); const btn=el('button','btn btn-primary btn-sm','Trả lời'); row.appendChild(inp); row.appendChild(btn); card.appendChild(row);
+      const fb=el('div','feedback'); card.appendChild(fb); let ans=false;
+      const norm=s=>(s||'').trim().toLowerCase().replace(/[\s，,。!！]/g,'');
+      btn.onclick=()=>{ if(ans||quizState.done)return; ans=true; inp.disabled=true; btn.disabled=true;
+        const ok=item.a.map(norm).includes(norm(inp.value));
+        if(ok){ fb.className='feedback show ok'; fb.textContent='✅ Đúng!'; quizState.correct++; } else { fb.className='feedback show bad'; fb.innerHTML='❌ Đáp án đúng: '+zhSpan(item.a[0],'b'); }
+        quizState.answered++; };
+    } else if(item.t==='arr'){
+      makeArrangeQuiz(card,item,()=>{quizState.answered++;},()=>{quizState.correct++;});
+    }
+    wrap.appendChild(card);
+  });
+  host.appendChild(wrap);
+
+  const submit=el('button','btn btn-primary','✅ Nộp bài & Xem kết quả'); submit.style.width='100%';
+  const result=el('div',''); result.id='quizResult';
+  submit.onclick=()=>{ quizState.done=true;
+    const score=quizState.correct, total=quizState.total, pct=Math.round(score/total*100);
+    award('quiz-final', score, total);
+    let msg,color;
+    if(pct>=90){msg='🏆 Xuất sắc! Bạn đã nắm vững toàn bộ Bài 1 - HSK 3.';color='var(--ok-soft)';}
+    else if(pct>=70){msg='👍 Tốt! Hãy ôn lại một số từ vựng chưa vững.';color='var(--gold-soft)';}
+    else if(pct>=50){msg='🙂 Khá! Cần xem lại ngữ pháp và luyện đọc thêm.';color='var(--gold-soft)';}
+    else{msg='💪 Hãy xem lại Phần 2 (Từ vựng) và Phần 6 (Ngữ pháp) rồi làm lại nhé.';color='var(--bad-soft)';}
+    result.innerHTML='<div class="result-banner" style="background:'+color+'"><div style="font-size:1.6em">'+score+'/'+total+' ('+pct+'%)</div>'+msg+'</div>';
+    const exp=el('div','card'); exp.innerHTML='<h3>Giải thích đáp án</h3>';
+    bank.forEach((it,i)=>{ exp.innerHTML+='<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>Câu '+(i+1)+':</b> '+(it.e||'')+'</div>'; });
+    result.appendChild(exp);
+    const again=el('button','btn btn-ghost','🔀 Làm lại Quiz'); again.onclick=()=>{ scoredKeys['quiz-final']=undefined; renderQuiz(host); };
+    result.appendChild(again);
+    result.scrollIntoView({behavior:'smooth'});
+    updateProgress();
+  };
+  host.appendChild(submit); host.appendChild(result);
+}
+
+function makeArrangeQuiz(card,item,onAns,onCorrect){
+  const zone=el('div','drop-zone'); const pool=el('div','chips'); const placed=[];
+  shuffle(item.tok).forEach(t=>{ const c=el('button','chip-word zh',t);
+    c.onclick=()=>{ if(c.classList.contains('used'))return; c.classList.add('used'); const p=el('button','chip-word zh',t);
+      p.onclick=()=>{ p.remove(); c.classList.remove('used'); const k=placed.indexOf(p); if(k>-1)placed.splice(k,1); }; zone.appendChild(p); placed.push(p); };
+    pool.appendChild(c); });
+  card.appendChild(zone); card.appendChild(pool);
+  const btn=el('button','btn btn-primary btn-sm','Trả lời'); const fb=el('div','feedback'); card.appendChild(btn); card.appendChild(fb);
+  let ans=false;
+  btn.onclick=()=>{ if(ans||(quizState&&quizState.done))return; ans=true;
+    const ok=placed.map(p=>p.textContent).join('')===item.a.join('');
+    if(ok){ fb.className='feedback show ok'; fb.textContent='✅ Đúng!'; onCorrect&&onCorrect(); } else { fb.className='feedback show bad'; fb.innerHTML='❌ Đáp án đúng: <b class="zh">'+item.a.join(' ')+'</b>'; }
+    onAns&&onAns(); };
+}
+
+/* ============================================================================
+   5. KHỞI TẠOỨNG DỤNG
+   ============================================================================ */
+function init(){
+  const main=document.getElementById('main');
+  const warn=el('div','voicewarn'); warn.id='voiceWarn';
+  warn.innerHTML='⚠️ <b>Chưa phát hiện giọng tiếng Trung tự nhiên trên thiết bị.</b> '+
+    'Để sử dụng phát âm tự động, vui lòng thêm gói giọng tiếng Trung (zh-CN) trong Cài đặt hệ thống.';
+  main.appendChild(warn);
+  SECTIONS.forEach(s=>{
+    const sec=el('section','section'); sec.id='sec-'+s.id; main.appendChild(sec);
+    try { s.build(sec); } catch(err) { console.error('Error building section '+s.id, err); }
+  });
+
+  buildNav();
+  setFont(STATE.fontScale);
+  renderScore();
+
+  document.getElementById('btnFontUp').onclick=()=>{ setFont(STATE.fontScale+0.1); toast('C cỡ chữ: '+Math.round(STATE.fontScale*100)+'%'); };
+  document.getElementById('btnFontDown').onclick=()=>{ setFont(STATE.fontScale-0.1); toast('C cỡ chữ: '+Math.round(STATE.fontScale*100)+'%'); };
+  document.getElementById('btnReset').onclick=()=>{
+    if(confirm('Đặt lại TOÀN BỘ tiến trình học tập?')){
+      localStorage.removeItem(STORE_KEY);
+      STATE=JSON.parse(JSON.stringify(DEFAULT_STATE));
+      for(const k in scoredKeys) delete scoredKeys[k];
+      save(); location.reload();
+    }
+  };
+  document.getElementById('voiceSelect').onchange=(e)=>{ TTS.setVoice(e.target.value); toast('Đã đổi giọng đọc'); };
+
+  buildFontSelect(); applyFont(STATE.uiFont);
+  document.getElementById('fontSelect').onchange=(e)=>{ STATE.uiFont=e.target.value; save(); applyFont(STATE.uiFont); toast('Đã đổi phông chữ'); };
+
+  document.getElementById('btnHidePy').onclick=()=>{ STATE.hidePy=!STATE.hidePy; save(); applyHideModes(); toast(STATE.hidePy?'Đã ẩn pinyin':'Đã hiện pinyin'); };
+  document.getElementById('btnHideVi').onclick=()=>{ STATE.hideVi=!STATE.hideVi; save(); applyHideModes(); toast(STATE.hideVi?'Đã ẩn nghĩa tiếng Việt':'Đã hiện nghĩa'); };
+  applyHideModes();
+
+  document.addEventListener('click',(e)=>{
+    const t=e.target.closest('.pinyin,.py,.gloss-vi,.vi'); if(!t) return;
+    if(document.body.classList.contains('hide-py') && (t.classList.contains('pinyin')||t.classList.contains('py'))) t.classList.toggle('reveal');
+    if(document.body.classList.contains('hide-vi') && (t.classList.contains('gloss-vi')||t.classList.contains('vi'))) t.classList.toggle('reveal');
+  });
+
+  TTS.init();
+  goto('intro');
+  updateProgress();
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://learningecology.io.vn/tracker.js"></script>
+</body>
+</html>
